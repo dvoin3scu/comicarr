@@ -442,6 +442,7 @@ def run(
 
         manga_volume = manga_volume_for_issue(issueid)
         values = local_values(comversion, manga_volume, readingorder, agerating, module)
+        values.update(_fork_series_group_values(issueid))
         pages = comicinfo.page_count(filepath)
 
         xml = comment = None
@@ -537,3 +538,10 @@ def sendnotify(message, filename, module):
         logger.warn("[NOTIFICATION] Unable to send notification: %s" % e)
 
     return
+
+
+def _fork_series_group_values(issueid):
+    """Fork: the ComicInfo SeriesGroup chosen for the issue's series (see series.series_group)."""
+    from comicarr.app.series import series_group
+
+    return series_group.tag_values(issueid)

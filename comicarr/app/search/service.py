@@ -162,7 +162,7 @@ def find_manga(ctx, name, limit=None, offset=None, sort=None):
     return {"error": "Search returned no results"}
 
 
-def add_comic(ctx, comic_id, folder=None, *, want=False, announce=False):
+def add_comic(ctx, comic_id, folder=None, root=None, *, want=False, announce=False):
     """Add a comic to the watchlist via the Series add seam.
 
     ``announce`` narrates the add as soon as the series page has something to show.
@@ -183,8 +183,8 @@ def add_comic(ctx, comic_id, folder=None, *, want=False, announce=False):
                 }
             comic_id = cv_comicid
         try:
-            location = series_location.folder_for_new_series(
-                re.sub("^4050-", "", comic_id), folder, getattr(ctx, "config", None)
+            location, chosen_root = series_location.new_series_placement(
+                re.sub("^4050-", "", comic_id), folder, root, getattr(ctx, "config", None)
             )
         except series_location.SeriesLocationError as e:
             return {"success": False, "error": e.detail, "status": e.status}
@@ -195,6 +195,8 @@ def add_comic(ctx, comic_id, folder=None, *, want=False, announce=False):
             watch["want"] = True
         if announce:
             watch["announce"] = True
+        if chosen_root:
+            watch["root"] = chosen_root
         series_add.queue_series_adds([watch])
     except Exception as e:
         logger.error("[SEARCH] Error adding comic %s: %s" % (comic_id, e))
@@ -220,7 +222,7 @@ def _mangadex_mal_id(comic_id):
     return str(mal_id) if mal_id else None
 
 
-def add_manga(ctx, manga_id, folder=None, *, want=False, announce=False):
+def add_manga(ctx, manga_id, folder=None, root=None, *, want=False, announce=False):
     """Queue a manga add on the mass-add thread (same contract as add_comic)."""
     mal_ok = getattr(ctx.config, "MAL_ENABLED", False) and getattr(ctx.config, "MAL_CLIENT_ID", None)
     mdex_ok = getattr(ctx.config, "MANGADEX_ENABLED", False)
@@ -261,7 +263,7 @@ def add_manga(ctx, manga_id, folder=None, *, want=False, announce=False):
                 "comicid": existing["ComicID"],
             }
         try:
-            location = series_location.folder_for_new_series(comic_id, folder, ctx.config)
+            location, chosen_root = series_location.new_series_placement(comic_id, folder, root, ctx.config)
         except series_location.SeriesLocationError as e:
             return {"success": False, "error": e.detail, "status": e.status}
         watch = {"comicid": comic_id, "comicname": None, "seriesyear": None}
@@ -271,6 +273,8 @@ def add_manga(ctx, manga_id, folder=None, *, want=False, announce=False):
             watch["want"] = True
         if announce:
             watch["announce"] = True
+        if chosen_root:
+            watch["root"] = chosen_root
         series_add.queue_series_adds([watch])
     except Exception as e:
         logger.error("[SEARCH] Error queueing manga %s: %s" % (manga_id, e))
