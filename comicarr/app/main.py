@@ -427,6 +427,9 @@ def create_app():
     from comicarr.app.series.fork_router import router as series_fork_router
 
     app.include_router(series_fork_router)
+    from comicarr.app.release_calendar.router import router as release_calendar_router
+
+    app.include_router(release_calendar_router)
 
     app.state.mcp = McpEndpoint(lambda: app.state.ctx)
     app.router.routes.append(Route("/mcp", endpoint=app.state.mcp))
