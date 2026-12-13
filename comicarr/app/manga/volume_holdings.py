@@ -19,8 +19,9 @@ writes their ``Location`` back.
 
 from sqlalchemy import select, update
 
+from comicarr.app.common import series_kind
 from comicarr.app.core import db
-from comicarr.app.core.tables import manga_volumes
+from comicarr.app.core.tables import issues, manga_volumes
 
 TABLE = "manga_volumes"
 
@@ -32,7 +33,22 @@ def holdings(comic_id):
             manga_volumes.c.ComicID == str(comic_id), manga_volumes.c.Location.isnot(None)
         )
     )
-    return [{"table": TABLE, "IssueID": row["VolumeID"], "Location": row["Location"]} for row in rows or ()]
+    on_rows = _issue_locations(comic_id) if rows else frozenset()
+    return [
+        {"table": TABLE, "IssueID": row["VolumeID"], "Location": row["Location"]}
+        for row in rows or ()
+        if row["Location"] not in on_rows
+    ]
+
+
+def _issue_locations(comic_id):
+    """Files a ComicVine manga already holds through its issue rows (see volume_ledger)."""
+    if series_kind.provider_of(comic_id) is not series_kind.SeriesProvider.COMICVINE:
+        return frozenset()
+    rows = db.select_all(
+        select(issues.c.Location).where(issues.c.ComicID == str(comic_id), issues.c.Location.isnot(None))
+    )
+    return frozenset(row["Location"] for row in rows or ())
 
 
 def volume_row(volume_id):

@@ -127,7 +127,7 @@ def manga_volume_for_issue(issueid):
     from comicarr.app.common import series_kind
     from comicarr.app.core import db
     from comicarr.app.core.tables import comics, issues
-    from comicarr.app.manga import ledger
+    from comicarr.app.manga import ledger, volume_ledger
 
     try:
         row = db.select_one(
@@ -139,6 +139,8 @@ def manga_volume_for_issue(issueid):
             return None
         comic = db.select_one(select(comics).where(comics.c.ComicID == row["ComicID"]))
         if comic is None or not series_kind.is_manga(comic):
+            return None
+        if volume_ledger.rows_are_chapters(comic):  # Fork: the operator said these are chapters.
             return None
         # A chapter is not a book, so it keeps its number. MangaDex chapter
         # rows also store the CONTAINING volume in VolumeNumber, so reading

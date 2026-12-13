@@ -209,7 +209,10 @@ def search_plan_for_series(series, issues, volume_states=None):
     ComicVine rows that are volumes themselves are the plan: each Wanted one
     is a volume target that keeps its issue id.
     """
-    from comicarr.app.manga import coverage
+    from comicarr.app.manga import coverage, volume_ledger
+
+    if volume_ledger.applies(series, issues):  # Fork: search the Wanted rows themselves.
+        return volume_ledger.search_targets(series, issues)
 
     if isinstance(volume_states, dict):
         rows = [{"VolumeNumber": number, "Status": status} for number, status in volume_states.items()]

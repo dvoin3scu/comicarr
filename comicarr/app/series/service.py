@@ -326,10 +326,14 @@ def get_comic_detail(ctx, comic_id):
     if comic_row and series_kind.is_manga(comic_row):
         # Volumes are not issues (ADR-0004): the chapters an owned volume
         # holds read as Covered, and the volume list rides alongside.
+        from comicarr.app.manga import volume_ledger
         from comicarr.app.manga.volumes import series_view
 
-        projected_issues, manga_volumes, manga_progress = series_view(comic_id, projected_issues)
-        manga = {"volumes": manga_volumes, "progress": manga_progress}
+        if volume_ledger.shows_rows(comic_row, issue_rows):  # Fork: the rows are the volumes.
+            manga = volume_ledger.series_view(comic_row, projected_issues)
+        else:
+            projected_issues, manga_volumes, manga_progress = series_view(comic_id, projected_issues)
+            manga = {"volumes": manga_volumes, "progress": manga_progress}
     summary = _issue_summary(projected_issues + projected_annuals)
     override = parse_provider_override(raw_override)
 

@@ -20,7 +20,7 @@ import os
 from comicarr.app.common import series_kind
 from comicarr.app.core import db, logger
 from comicarr.app.manga import naming_config as manga_naming
-from comicarr.app.manga import volume_holdings
+from comicarr.app.manga import volume_holdings, volume_ledger
 from comicarr.app.series import location as series_location
 from comicarr.app.series import queries as series_queries
 
@@ -45,7 +45,7 @@ def _issue_row(table, issue_id):
     return db.raw_select_one("SELECT * FROM %s WHERE IssueID=?" % table, [issue_id]) or {}
 
 
-def _manga_numbers(row):
+def _manga_numbers(row, series=None):
     """``parsed`` for the manga file stem, read from the issue row.
 
     A chapter keeps its number. A ComicVine manga keeps the volume in
@@ -55,6 +55,8 @@ def _manga_numbers(row):
     volume = row.get("VolumeNumber")
     if chapter in (None, "") and volume in (None, ""):
         volume = row.get("Issue_Number")
+        if volume_ledger.rows_are_chapters(series):
+            chapter, volume = volume, None
     return {"chapter_number": chapter or None, "volume_number": volume or None}
 
 
@@ -75,7 +77,7 @@ def _comic_file_name(series, table, row, current_name):
 def target_file_name(series, table, row, current_name):
     """The name the current format gives this file, or None to keep it."""
     if series_kind.is_manga(series):
-        return manga_naming.placed_file_name(current_name, _manga_numbers(row), series, "[RENAME]")
+        return manga_naming.placed_file_name(current_name, _manga_numbers(row, series), series, "[RENAME]")
     return _comic_file_name(series, table, row, current_name)
 
 
@@ -193,13 +195,13 @@ def manga_import_file_name(row, series_id, original_filename, config):
             return original_filename
         issue_id = row.get("_ResolvedIssueID")
         if issue_id:
-            parsed = _manga_numbers(_issue_row("issues", issue_id))
+            parsed = _manga_numbers(_issue_row("issues", issue_id), series)
         else:
             from comicarr.app.manga.parse import parse_in_series_context
 
             parsed = parse_in_series_context(original_filename, series=series, series_name=series.get("ComicName"))
             if not parsed:
-                parsed = _manga_numbers({"Issue_Number": row.get("IssueNumber")})
+                parsed = _manga_numbers({"Issue_Number": row.get("IssueNumber")}, series)
         return manga_naming.placed_file_name(original_filename, parsed, series, "[IMPORT-MATCH]") or original_filename
     except Exception as e:
         logger.fdebug("[IMPORT-MATCH] Manga naming skipped for %s: %s" % (original_filename, e))

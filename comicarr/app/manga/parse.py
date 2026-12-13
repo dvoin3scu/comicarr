@@ -16,6 +16,7 @@ bare numbers so ``Naruto 12.cbr`` can be a volume.
 import os
 import re
 
+from comicarr.app.manga import volume_ledger
 from comicarr.app.manga.acquisition import comicvine_volume_series
 from comicarr.app.manga.bare_numbers import interpret_bare_numbers, normalize_mode
 from comicarr.app.manga.ledger import normalize_volume_number
@@ -61,6 +62,10 @@ def parse_kwargs_for_series(series, filenames, *, volume_count=None, chapter_cou
     }
 
 
+# Fork: folder_context carries the series here when volume_ledger reads its files.
+_FORK_SERIES = "fork_volume_ledger_series"
+
+
 def folder_context(series, filenames, issues=None):
     """The ``context`` every file of one folder shares, so that its siblings are read once."""
     vol_count, ch_count = (None, None)
@@ -68,10 +73,13 @@ def folder_context(series, filenames, issues=None):
         vol_count, ch_count = ledger_counts_from_issues(issues)
     kwargs = parse_kwargs_for_series(series, filenames, volume_count=vol_count, chapter_count=ch_count)
     mode = kwargs.pop("bare_number_mode")
-    return {
+    context = {
         "bare_number_mode": interpret_bare_numbers(mode, **kwargs),
         "release_names": comicvine_volume_series(series),
     }
+    if volume_ledger.applies(series, issues):  # Fork: ComicVine lists volumes, not chapters.
+        context[_FORK_SERIES] = series
+    return context
 
 
 def parse_in_series_context(filename, *, series=None, filenames=None, series_name=None, issues=None, context=None):
@@ -84,4 +92,7 @@ def parse_in_series_context(filename, *, series=None, filenames=None, series_nam
 
     if context is None:
         context = folder_context(series, filenames or (filename,), issues)
+    if context.get(_FORK_SERIES) is not None:  # Fork: see folder_context.
+        return volume_ledger.parse_file(filename, context[_FORK_SERIES], series_name)
+    context = {key: value for key, value in context.items() if key != _FORK_SERIES}
     return parse_manga_filename(filename, series_name=series_name, **context)
