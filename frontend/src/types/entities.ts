@@ -552,7 +552,12 @@ export interface MangaProgress {
 /** Series detail response (includes issues) */
 export interface SeriesDetail {
   /** Manga only: the volume list and blended progress. */
-  manga?: { volumes: MangaVolume[]; progress: MangaProgress } | null;
+  manga?: {
+    volumes: MangaVolume[];
+    progress: MangaProgress;
+    /** Set when the issue rows are themselves the volumes (or chapters), as on ComicVine manga. */
+    ledger?: "volumes" | "chapters";
+  } | null;
   comic: Comic[] | Comic;
   issues: Issue[];
   annuals?: Issue[];

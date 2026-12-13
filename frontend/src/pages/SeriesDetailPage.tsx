@@ -168,14 +168,33 @@ function hasLedgerNumber(value?: string | number | null): boolean {
  * null. On a manga ledger a bare number is therefore a volume, which is why
  * this needs the content kind — on a comic ledger the same row is an issue.
  */
-function getLedgerKind(issue: Issue, isManga: boolean): LedgerKind | null {
+function getLedgerKind(
+  issue: Issue,
+  isManga: boolean,
+  rowLedger?: "volumes" | "chapters",
+): LedgerKind | null {
   if (issue.annual) return "annual";
   if (hasLedgerNumber(issue.chapterNumber)) return "chapter";
   if (hasLedgerNumber(issue.volumeNumber)) return "volume";
   if (isManga && hasLedgerNumber(issue.number ?? issue.Issue_Number)) {
-    return "volume";
+    return rowLedger === "chapters" ? "chapter" : "volume";
   }
   return null;
+}
+
+/** "#09", or "v009" / "c009" where the rows are a manga's volumes or chapters. */
+function rowNumber(
+  number: string | number | null | undefined,
+  kind: LedgerKind | null,
+  rowLedger?: "volumes" | "chapters",
+): string {
+  const text = String(number ?? "");
+  if (!rowLedger || (kind !== "volume" && kind !== "chapter")) {
+    return `#${text.padStart(2, "0")}`;
+  }
+  const [whole = "", ...fraction] = text.split(".");
+  const padded = [whole.padStart(3, "0"), ...fraction].join(".");
+  return `${kind === "volume" ? "v" : "c"}${padded}`;
 }
 
 const LEDGER_KIND_LABEL = (): Record<LedgerKind, string> => ({
@@ -581,7 +600,9 @@ export default function SeriesDetailPage() {
   const total = summary?.total ?? allIssues.length;
   const have = summary?.owned ?? allIssues.filter(isIssueOwned).length;
   // Manga: a chapter inside a volume you have counts as held (ADR-0004).
-  const mangaView = seriesData.manga ?? null;
+  // A ComicVine manga's rows are its volumes: one list, no coverage bar.
+  const rowLedger = seriesData.manga?.ledger;
+  const mangaView = rowLedger ? null : (seriesData.manga ?? null);
   const coveredCount = allIssues.filter((issue) => issue.covered).length;
   const heldCount = mangaView ? have + coveredCount : have;
   const wanted =
@@ -658,10 +679,10 @@ export default function SeriesDetailPage() {
       ? "magazine"
       : "comic";
   const volumeCount = allIssues.filter(
-    (issue) => getLedgerKind(issue, isManga) === "volume",
+    (issue) => getLedgerKind(issue, isManga, rowLedger) === "volume",
   ).length;
   const chapterCount = allIssues.filter(
-    (issue) => getLedgerKind(issue, isManga) === "chapter",
+    (issue) => getLedgerKind(issue, isManga, rowLedger) === "chapter",
   ).length;
   // A blended manga ledger holds both, so name both rather than picking one.
   // Falling back to the content kind only when no row carries either number
@@ -1491,7 +1512,7 @@ export default function SeriesDetailPage() {
                     );
                     const status = issueLabel(issue);
                     const separateIntent = getSeparateIntent(issue);
-                    const ledgerKind = getLedgerKind(issue, isManga);
+                    const ledgerKind = getLedgerKind(issue, isManga, rowLedger);
                     const holdingVolume = issue.holdingVolume;
                     const rowKey = issueRowKey(issue);
                     const rowLabel =
@@ -1520,7 +1541,7 @@ export default function SeriesDetailPage() {
                           className="font-mono"
                           style={{ color: "var(--muted-foreground)" }}
                         >
-                          #{String(issueNumber ?? "").padStart(2, "0")}
+                          {rowNumber(issueNumber, ledgerKind, rowLedger)}
                         </div>
                         <div className="min-w-0 truncate" data-grid-title="">
                           {ledgerKind ? (

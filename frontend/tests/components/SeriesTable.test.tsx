@@ -145,6 +145,59 @@ describe("SeriesTable", () => {
     expect(window.location.pathname).toBe("/library");
   });
 
+  it("counts only volumes when the rows are the volumes", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/library");
+    server.use(
+      http.get("/api/series/md-1", () =>
+        HttpResponse.json({
+          comic: [],
+          issues: [],
+          summary: { owned: 9, total: 11 },
+          manga: {
+            ledger: "volumes",
+            volumes: [],
+            progress: {
+              volumesTotal: 22,
+              volumesOwned: 20,
+              volumesEstimated: 0,
+              chaptersOwned: 27,
+              chaptersGap: 0,
+              segments: [],
+            },
+          },
+        }),
+      ),
+    );
+
+    render(
+      <NuqsAdapter>
+        <SeriesTable
+          data={[
+            {
+              ComicID: "md-1",
+              ComicName: "Berserk",
+              Status: "Active",
+              Have: 217,
+              Total: 220,
+              ContentType: "manga",
+            } as Comic,
+          ]}
+        />
+      </NuqsAdapter>,
+    );
+
+    // A click (or a tap) opens it, and does not follow the row to the series.
+    await user.click(
+      screen.getByRole("button", { name: "What you have of Berserk" }),
+    );
+
+    const breakdown = await screen.findByTestId("have-breakdown");
+    expect(await screen.findByText("9 of 11")).toBeTruthy();
+    expect(breakdown.textContent).toBe("Volumes9 of 11");
+    expect(window.location.pathname).toBe("/library");
+  });
+
   it("leaves a comic's Have count as plain text", () => {
     window.history.pushState({}, "", "/library");
 
