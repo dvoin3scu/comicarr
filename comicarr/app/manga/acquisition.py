@@ -175,7 +175,10 @@ def search_plan_for_series(series, issues, volume_states=None):
     that volume in blended mode, and every volume up to the highest known
     one is a target.
     """
-    from comicarr.app.manga import coverage
+    from comicarr.app.manga import coverage, volume_ledger
+
+    if volume_ledger.applies(series, issues):  # Fork: search the Wanted rows themselves.
+        return volume_ledger.search_targets(series, issues)
 
     if isinstance(volume_states, dict):
         rows = [{"VolumeNumber": number, "Status": status} for number, status in volume_states.items()]
