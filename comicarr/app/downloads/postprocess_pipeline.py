@@ -38,6 +38,7 @@ from comicarr.app.downloads import journal
 from comicarr.app.downloads import service as downloads_service
 from comicarr.app.downloads.pp_commands import safe_walk
 from comicarr.app.manga import naming_config as manga_naming_config
+from comicarr.app.manga import volume_ledger
 from comicarr.app.manga.ledger import is_volume_target, normalize_volume_number
 from comicarr.app.storyarcs import service as storyarcs_service
 from comicarr.app.system import service as system_service
@@ -1997,7 +1998,11 @@ def process_manga_download(run: PostProcessRun, deps: PostProcessItemDeps):
         # Resolve the ledger row first: the tagger needs the IssueID, and
         # tagging happens here, at the download location, because it can
         # rename the file -- so the name that gets placed is the tagged one.
-        matching = None if volume_number is not None else match_manga_issue(comic_id, parsed)
+        if volume_ledger.applies(comicnzb, series_issues):  # Fork: the volume is an issue row.
+            matching = volume_ledger.row_for(comicnzb, series_issues, parsed)
+            volume_number = None if matching is not None else volume_number
+        else:
+            matching = None if volume_number is not None else match_manga_issue(comic_id, parsed)
 
         # Kept so the download original can be tidied after placement: the
         # tagger copies into CACHE_DIR and returns the CACHE path, so what

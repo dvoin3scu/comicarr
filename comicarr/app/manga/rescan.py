@@ -21,6 +21,7 @@ from comicarr.app.core import db, logger
 from comicarr.app.core.tables import comics as t_comics
 from comicarr.app.core.tables import issues as t_issues
 from comicarr.app.imports.scanutil import COMIC_EXTENSIONS
+from comicarr.app.manga import volume_ledger
 from comicarr.app.manga.parse import parse_in_series_context
 
 MANGA_EXTENSIONS = COMIC_EXTENSIONS
@@ -123,6 +124,10 @@ def mark_parsed_files_downloaded(comic_id, files, *, directory=None):
 
     all_issues = db.select_all(select(t_issues).where(t_issues.c.ComicID == comic_id))
     series_dir = _series_directory(comic_id, directory)
+
+    linked = volume_ledger.mark_series_files(comic_id, all_issues, files, directory=series_dir)
+    if linked is not None:  # Fork: a ComicVine manga's volumes are its issue rows.
+        return linked
 
     chapter_lookup = {}
     for issue in all_issues or ():
