@@ -21,6 +21,7 @@ import {
   ISSUE_GRID_COLS,
   LEDGER_KIND_LABEL,
   MID_COL,
+  rowNumber,
   toReleaseReviewIssue,
   WIDE_COL,
 } from "@/lib/issueLedger";
@@ -43,6 +44,8 @@ export interface IssueRowContext {
   comicId: string;
   seriesName: string;
   isManga: boolean;
+  /** Fork: a ComicVine manga's rows are its volumes (or chapters). */
+  rowLedger?: "volumes" | "chapters";
   /** The manga view names each chapter's volume where a comic shows its arc. */
   showVolume: boolean;
   canSearch: boolean;
@@ -102,6 +105,7 @@ const IssueCells = memo(function IssueCells({
   comicId,
   seriesName,
   isManga,
+  rowLedger,
   showVolume,
   canSearch,
   statusPending,
@@ -121,7 +125,7 @@ const IssueCells = memo(function IssueCells({
   );
   const status = issueLabel(issue);
   const separateIntent = getSeparateIntent(issue);
-  const ledgerKind = getLedgerKind(issue, isManga);
+  const ledgerKind = getLedgerKind(issue, isManga, rowLedger);
   const holdingVolume = issue.holdingVolume;
   const rowLabel = issueName || issueFallbackLabel(issue, issueNumber);
   return (
@@ -130,7 +134,7 @@ const IssueCells = memo(function IssueCells({
         {ledgerKind && <Badge>{LEDGER_KIND_LABEL()[ledgerKind]}</Badge>}
       </div>
       <div role="cell" className="font-mono text-muted-foreground">
-        #{String(issueNumber ?? "").padStart(2, "0")}
+        {rowNumber(issueNumber, ledgerKind, rowLedger)}
       </div>
       <div role="cell" className="min-w-0 truncate" data-grid-title="">
         {ledgerKind ? (

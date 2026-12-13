@@ -68,14 +68,30 @@ function hasLedgerNumber(value?: string | number | null): boolean {
 export function getLedgerKind(
   issue: Issue,
   isManga: boolean,
+  rowLedger?: "volumes" | "chapters",
 ): LedgerKind | null {
   if (issue.annual) return "annual";
   if (hasLedgerNumber(issue.chapterNumber)) return "chapter";
   if (hasLedgerNumber(issue.volumeNumber)) return "volume";
   if (isManga && hasLedgerNumber(issue.number ?? issue.Issue_Number)) {
-    return "volume";
+    return rowLedger === "chapters" ? "chapter" : "volume";
   }
   return null;
+}
+
+/** "#09", or "v009" / "c009" where the rows are a manga's volumes or chapters. */
+export function rowNumber(
+  number: string | number | null | undefined,
+  kind: LedgerKind | null,
+  rowLedger?: "volumes" | "chapters",
+): string {
+  const text = String(number ?? "");
+  if (!rowLedger || (kind !== "volume" && kind !== "chapter")) {
+    return `#${text.padStart(2, "0")}`;
+  }
+  const [whole = "", ...fraction] = text.split(".");
+  const padded = [whole.padStart(3, "0"), ...fraction].join(".");
+  return `${kind === "volume" ? "v" : "c"}${padded}`;
 }
 
 export const LEDGER_KIND_LABEL = (): Record<LedgerKind, string> => ({
