@@ -971,6 +971,52 @@ describe("SeriesDetailPage", () => {
     expect(screen.queryByText("Chapter")).toBeNull();
   });
 
+  const rowLedgerPayload = (ledger: "volumes" | "chapters") => ({
+    manga: {
+      ledger,
+      volumes: [],
+      progress: {
+        volumesTotal: 11,
+        volumesOwned: 9,
+        volumesEstimated: 0,
+        chaptersOwned: 0,
+        chaptersGap: 0,
+        segments: [],
+      },
+    },
+  });
+
+  it("shows one Volumes tab and v-numbers when the rows are the volumes", async () => {
+    serveLedger(
+      { ContentType: "manga" },
+      [ledgerRow("9", { number: "9" }), ledgerRow("1", { number: "1.5" })],
+      rowLedgerPayload("volumes"),
+    );
+    renderDetail();
+
+    await screen.findByRole("heading", { level: 1, name: "One-Punch Man" });
+
+    expect(screen.getAllByRole("button", { name: /^Volumes/ })).toHaveLength(1);
+    expect(screen.getByText("v009")).toBeTruthy();
+    expect(screen.getByText("v001.5")).toBeTruthy();
+    expect(screen.queryByText("#09")).toBeNull();
+    expect(screen.queryByRole("img", { name: /chapter files/ })).toBeNull();
+  });
+
+  it("calls the rows chapters when the operator numbers them by chapter", async () => {
+    serveLedger(
+      { ContentType: "manga", BareNumberMode: "chapters" },
+      [ledgerRow("9", { number: "9" })],
+      rowLedgerPayload("chapters"),
+    );
+    renderDetail();
+
+    await screen.findByRole("heading", { level: 1, name: "One-Punch Man" });
+
+    expect(screen.getByTestId("ledger-label").textContent).toBe("Chapters");
+    expect(screen.getByText("c009")).toBeTruthy();
+  });
+
   it("names a manga ledger by its volumes when VolumeNumber is written", async () => {
     serveLedger({ ContentType: "manga" }, [
       ledgerRow("1", { volumeNumber: "1" }),

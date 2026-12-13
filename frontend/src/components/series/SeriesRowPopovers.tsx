@@ -80,6 +80,27 @@ function HaveBreakdownBody({ comicId }: { comicId: string }) {
   const volumesOwned = formatNumber(progress.volumesOwned);
   const volumesTotal = formatNumber(progress.volumesTotal);
   const chapterFiles = progress.chaptersOwned;
+  const rowLedger = data?.manga?.ledger;
+  if (rowLedger) {
+    // The rows are the volumes (or chapters) themselves: one count says it all.
+    const volumesOwned = formatNumber(data?.summary?.owned ?? 0);
+    const volumesTotal = formatNumber(data?.summary?.total ?? 0);
+    return (
+      <dl className="space-y-1.5">
+        <Line
+          label={rowLedger === "chapters" ? t`Chapters` : t`Volumes`}
+          value={t`${volumesOwned} of ${volumesTotal}`}
+        />
+        {inFlight > 0 && (
+          <Line
+            label={t`Downloading`}
+            value={number(inFlight)}
+            color="var(--in-flight)"
+          />
+        )}
+      </dl>
+    );
+  }
   return (
     <>
       <dl className="space-y-1.5">
