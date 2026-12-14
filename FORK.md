@@ -1,0 +1,40 @@
+# dvoin3scu/comicarr
+
+This is a personal fork of [frankieramirez/comicarr](https://github.com/frankieramirez/comicarr). It follows upstream
+releases closely and adds a few features on top. For everything else, read upstream's [README](README.md) and
+[CHANGELOG](CHANGELOG.md). Those files describe upstream only and are not edited here, so rebases stay clean.
+
+## Versions and images
+
+- Branch `fork-manga` is rebased onto each upstream release. The previous head is kept as `fork-manga-<old version>`.
+- Tags are `<upstream version>-manga.<n>`, for example `0.66.1-manga.1`. `<n>` counts fork releases on that upstream
+  version and starts again at 1 after each rebase. Nothing is lost on a rebase: every fork commit is carried over.
+- Each `*-manga.*` tag builds `ghcr.io/dvoin3scu/comicarr:<tag>` (`.github/workflows/fork-image.yml`).
+- The fork adds no database migrations, so its database stays compatible with the upstream image of the same version.
+  Upstream migrations are forward-only: back up the data folder before every upgrade.
+
+## What the fork adds
+
+| Feature | What it does |
+|---|---|
+| Manga naming formats | `MANGA_FOLDER_FORMAT` and `MANGA_FILE_FORMAT` (Settings) name manga folders and files. Empty keeps upstream's behaviour. Inbox imports of a manga series use the file format too. |
+| Library roots | "Add to a chosen folder" and "Change folder" list every root (`destination_dir`, `manga_destination_dir`, `magazine_destination_dir`, `additional_library_roots`), so comics, collected editions and manga can live in separate roots. |
+| Series group | A per-series group (manual, else the `Collects` target, else the name before ":" for TPB/HC/GN/Omnibus, else the series name) written as `<SeriesGroup>` in ComicInfo.xml, so Kavita groups issues and collected editions of the same story. Stored in `series_groups.json` in the data folder. |
+| Files menu | Per series or per selection: "Rename files…" (with a preview) and "Re-tag files", to apply new formats and tags to files already imported. Moving a series also moves and renames its downloaded manga volumes. |
+| Weekly pull list | The pull list is read from a configurable provider, `RELEASE_PROVIDER_URL` (requests `<url>/newcomics.php?week=&year=`). |
+| GetComics volume lists | Old pages that list one "Main Server" link per volume and no "Download Now" button: each volume of the requested pack is queued. |
+| Release calendar | `GET /api/calendar?start=&end=` with `X-Api-Key` (like the *arr apps), and an iCal feed at `GET /feed/calendar/comicarr.ics?apikey=` (all-day events, one stable UID per issue). Same data as Releases on the dashboard, read only. Works with Homepage's `ical` calendar and phone calendars. |
+| ComicVine manga volumes | For a manga whose source is ComicVine and whose rows carry no chapter, `#001`, `001` and `v001` files are volume 1 and mark the issue row itself (`c012` stays a chapter). The series page shows one Volumes tab. Downloads, Rename and Re-tag use those rows, and the manga RSS search only looks for Wanted volumes. MangaDex and MyAnimeList series and comics are unaffected. |
+
+## Dropped once upstream fixed them
+
+- MangaDex User-Agent (upstream #1486, in 0.65.0).
+- The `annual_check` keyword when searching annuals (upstream #1593, in 0.65.1).
+
+## Where the code lives
+
+Fork logic stays in its own modules, and upstream files get at most a one-line call into them:
+`comicarr/app/manga/{naming.py, naming_config.py, volume_ledger.py}`,
+`comicarr/app/series/{location.py, series_group.py, fork_router.py, file_actions.py}`,
+`comicarr/app/release_calendar/{router.py, service.py, ics.py}`, plus the matching frontend hooks and components.
+Tests for fork code are named `tests/unit/test_fork_*.py` or test the modules above.
