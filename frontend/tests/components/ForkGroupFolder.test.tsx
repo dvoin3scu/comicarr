@@ -41,6 +41,8 @@ function member(
 function groupView(members: GroupFolderPlan[]) {
   return {
     enabled: true,
+    manga: false,
+    search_group: "Blade of the Immortal",
     format: "$Publisher/[$GroupYear] $Group $Type/[$Year] $Subtitle",
     group: "Blade of the Immortal",
     source: "collects",
@@ -286,6 +288,141 @@ describe("Add into the group folder", () => {
 
     await waitFor(() =>
       expect(sent).toEqual([{ path: "add", body: { id: "40289" } }]),
+    );
+  });
+});
+
+describe("Add collected editions", () => {
+  const editions = {
+    group: "Blade of the Immortal",
+    root: "/data/read/comics-collected",
+    roots: ["/data/read/comics", "/data/read/comics-collected"],
+    publishers: ["dark horse"],
+    suggested: 2,
+    results: [
+      {
+        comic_id: "40289",
+        name: "Blade of the Immortal: Dreamsong",
+        year: "1998",
+        publisher: "Dark Horse",
+        issues: 1,
+        type: "TPB",
+        status: "suggested",
+        folder: `${CONTAINER}/[1998] Dreamsong`,
+      },
+      {
+        comic_id: "40290",
+        name: "Blade of the Immortal: On Silent Wings",
+        year: "1999",
+        publisher: "Dark Horse",
+        issues: 1,
+        type: "TPB",
+        status: "suggested",
+        folder: `${CONTAINER}/[1999] On Silent Wings`,
+      },
+      {
+        comic_id: "70000",
+        name: "Blade of the Immortal: Omnibus",
+        year: "2016",
+        publisher: "Kodansha",
+        issues: 10,
+        type: "TPB",
+        status: "other_publisher",
+        folder: `${CONTAINER}/[2016] Omnibus`,
+      },
+      {
+        comic_id: "40287",
+        name: "Blade of the Immortal: Blood of a Thousand",
+        year: "1996",
+        publisher: "Dark Horse",
+        issues: 1,
+        type: "TPB",
+        status: "in_library",
+        folder: null,
+      },
+    ],
+  };
+
+  function setup(view: object) {
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/series/:comicId/group-folder", () =>
+        HttpResponse.json(view),
+      ),
+      http.post("/api/series/:comicId/group-editions/search", () =>
+        HttpResponse.json(editions),
+      ),
+      http.post(
+        "/api/series/:comicId/group-editions/add",
+        async ({ request }) => {
+          sent.push(await request.json());
+          return HttpResponse.json({
+            group: "Blade of the Immortal",
+            root: "/data/read/comics-collected",
+            queued: ["40289", "70000"],
+            failed: [],
+          });
+        },
+      ),
+    );
+    return sent;
+  }
+
+  it("is offered on the main series before any edition is in the library", async () => {
+    setup({
+      ...groupView([member("40287", "Blood of a Thousand", "1996")]),
+      group: null,
+      members: [],
+    });
+    render(<GroupFolderPanel comicId="9069" />);
+    expect(
+      await screen.findByText(
+        /No collected editions of Blade of the Immortal in the library yet/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Add collected editions…" }),
+    ).toBeTruthy();
+  });
+
+  it("starts with the suggestions ticked and adds the chosen ones under the chosen root", async () => {
+    const sent = setup(
+      groupView([member("40287", "Blood of a Thousand", "1996")]),
+    );
+    const user = userEvent.setup();
+    render(<GroupFolderPanel comicId="40287" />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Add collected editions…" }),
+    );
+    const dreamsong = await screen.findByRole("checkbox", {
+      name: /Dreamsong/,
+    });
+    expect((dreamsong as HTMLInputElement).checked).toBe(true);
+    const omnibus = screen.getByRole("checkbox", { name: /Omnibus/ });
+    expect((omnibus as HTMLInputElement).checked).toBe(false);
+    expect(
+      (
+        screen.getByRole("checkbox", {
+          name: /Blood of a Thousand/,
+        }) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
+
+    await user.click(screen.getByRole("checkbox", { name: /On Silent Wings/ }));
+    await user.click(omnibus);
+    await user.selectOptions(screen.getByRole("combobox"), "/data/read/comics");
+    expect(
+      screen.getByText(
+        "/data/read/comics/Dark Horse/[1996] Blade of the Immortal TPB/[1998] Dreamsong",
+      ),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add 2 series" }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { comic_ids: ["40289", "70000"], root: "/data/read/comics" },
+      ]),
     );
   });
 });

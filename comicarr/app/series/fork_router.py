@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 
 from comicarr.app.core.context import AppContext, get_context
 from comicarr.app.core.security import require_session
-from comicarr.app.series import file_actions, group_folder, series_group
+from comicarr.app.series import file_actions, group_editions, group_folder, series_group
 from comicarr.app.series import location as series_locations
 from comicarr.app.series import queries as series_queries
 
@@ -198,3 +198,22 @@ def group_folder_on_add(request_body: dict = None):
     if not isinstance(comic_id, (str, int)) or not isinstance(group, str):
         return JSONResponse(status_code=400, content={"detail": "Give comic_id and group."})
     return _group_folder_call(lambda: group_folder.request_on_add(str(comic_id), group))
+
+
+@router.post("/series/{comic_id}/group-editions/search", dependencies=[Depends(require_session)])
+def search_group_editions(comic_id: str, request_body: dict = None):
+    """ComicVine series that look like collected editions of this series' group (``root`` optional)."""
+    body = request_body if isinstance(request_body, dict) else {}
+    root = body.get("root") if isinstance(body.get("root"), str) else None
+    return _group_folder_call(lambda: group_editions.candidates(comic_id, root=root))
+
+
+@router.post("/series/{comic_id}/group-editions/add", dependencies=[Depends(require_session)])
+def add_group_editions(comic_id: str, request_body: dict = None, ctx: AppContext = Depends(get_context)):
+    """Queue the chosen editions (``comic_ids``) under ``root``, each going into the group folder once added."""
+    body = request_body if isinstance(request_body, dict) else {}
+    comic_ids = body.get("comic_ids")
+    if not isinstance(comic_ids, list) or not comic_ids or not all(isinstance(i, (str, int)) for i in comic_ids):
+        return JSONResponse(status_code=400, content={"detail": "comic_ids must be a non-empty list of series IDs."})
+    root = body.get("root") if isinstance(body.get("root"), str) else None
+    return _group_folder_call(lambda: group_editions.add_editions(ctx, comic_id, comic_ids, root=root))

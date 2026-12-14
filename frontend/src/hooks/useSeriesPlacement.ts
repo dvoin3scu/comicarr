@@ -209,6 +209,9 @@ export interface GroupFolderPlan {
 
 export interface GroupFolderView {
   enabled: boolean;
+  manga: boolean;
+  /** The group "Add collected editions" searches for. */
+  search_group: string | null;
   format: string | null;
   group: string | null;
   source: SeriesGroupSource;
@@ -328,4 +331,76 @@ export function requestGroupFolderOnAdd(comicId: string, group: string) {
     "/api/group-folder/on-add",
     { comic_id: comicId, group },
   );
+}
+
+// ---------------------------------------------------------------------------
+// Adding a group's collected editions from ComicVine in one go.
+// ---------------------------------------------------------------------------
+
+export type GroupEditionStatus =
+  "suggested" | "other_publisher" | "in_library" | "other_name" | "same_name";
+
+export interface GroupEdition {
+  comic_id: string;
+  name: string;
+  year: string | null;
+  publisher: string | null;
+  issues: number | string | null;
+  type: string | null;
+  status: GroupEditionStatus;
+  folder: string | null;
+}
+
+export interface GroupEditionsSearch {
+  group: string;
+  root: string | null;
+  roots: string[];
+  publishers: string[];
+  suggested: number;
+  results: GroupEdition[];
+}
+
+export interface GroupEditionsAdded {
+  group: string;
+  root: string | null;
+  queued: string[];
+  failed: { comic_id: string; reason: string }[];
+}
+
+/** One ComicVine search per open dialog; folders are shown under the default root. */
+export function useGroupEditionsSearch(
+  comicId: string,
+  enabled: boolean,
+): UseQueryResult<GroupEditionsSearch> {
+  return useQuery({
+    queryKey: ["group-editions", comicId],
+    queryFn: () =>
+      apiRequest<GroupEditionsSearch>(
+        "POST",
+        `/api/series/${comicId}/group-editions/search`,
+        {},
+      ),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+export function useAddGroupEditions(): UseMutationResult<
+  GroupEditionsAdded,
+  Error,
+  { comicId: string; comicIds: string[]; root: string | null }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ comicId, comicIds, root }) =>
+      apiRequest<GroupEditionsAdded>(
+        "POST",
+        `/api/series/${comicId}/group-editions/add`,
+        root ? { comic_ids: comicIds, root } : { comic_ids: comicIds },
+      ),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["group-editions"] });
+    },
+  });
 }

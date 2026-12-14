@@ -5,7 +5,8 @@
  * member is and would go, moves the chosen ones, and sets the folder's year.
  */
 import { useState } from "react";
-import { CalendarDays, FolderInput } from "lucide-react";
+import { CalendarDays, FolderInput, LibraryBig } from "lucide-react";
+import { AddGroupEditionsDialog } from "@/components/series/AddGroupEditionsDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -54,10 +55,52 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
   const [yearOpen, setYearOpen] = useState(false);
   const [year, setYearText] = useState("");
   const [yearError, setYearError] = useState<string | null>(null);
+  const [editionsOpen, setEditionsOpen] = useState(false);
 
   const data = view.data;
-  if (view.isError || !data || !data.enabled || !data.group) return null;
-  if (data.members.length === 0) return null;
+  if (view.isError || !data || !data.enabled || data.manga) return null;
+  const searchGroup = data.search_group ?? data.group;
+  if (!searchGroup) return null;
+
+  const editions = (
+    <AddGroupEditionsDialog
+      comicId={comicId}
+      group={searchGroup}
+      open={editionsOpen}
+      onOpenChange={setEditionsOpen}
+    />
+  );
+  const editionsButton = (
+    <Button variant="outline" size="sm" onClick={() => setEditionsOpen(true)}>
+      <LibraryBig aria-hidden="true" />
+      Add collected editions…
+    </Button>
+  );
+
+  if (!data.group || data.members.length === 0) {
+    return (
+      <section
+        className="rounded-lg border border-border-subtle bg-surface-1 px-4 py-3"
+        aria-labelledby="group-folder-title"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span id="group-folder-title" className="text-[13px] font-semibold">
+              Group folder
+            </span>
+            <p className="mt-1 text-xs text-muted-foreground">
+              No collected editions of {searchGroup} in the library yet. Find
+              them on ComicVine and add them into one group folder.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2">
+            {editionsButton}
+          </div>
+        </div>
+        {editions}
+      </section>
+    );
+  }
 
   const members = data.members;
   const inPlace = members.filter((m) => m.status === "in_place").length;
@@ -152,6 +195,7 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          {editionsButton}
           <Button variant="outline" size="sm" onClick={openYear}>
             <CalendarDays aria-hidden="true" />
             Year
@@ -334,6 +378,7 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
           </form>
         </DialogContent>
       </Dialog>
+      {editions}
     </section>
   );
 }

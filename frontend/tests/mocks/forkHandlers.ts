@@ -22,6 +22,8 @@ export const forkHandlers = [
   http.get("/api/series/:comicId/group-folder", () =>
     HttpResponse.json({
       enabled: true,
+      manga: false,
+      search_group: null,
       format: null,
       group: null,
       source: null,
