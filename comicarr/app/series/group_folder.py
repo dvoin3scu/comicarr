@@ -372,6 +372,11 @@ def group_view(comic_id):
             break
     return {
         "enabled": bool(fmt),
+        "manga": series_kind.is_manga(row),
+        # The group the "Add collected editions" search looks for.
+        "search_group": group
+        or group_from_name(row.get("ComicName"))
+        or series_group.clean_group(row.get("ComicName")),
         "format": fmt,
         "group": group,
         "source": source,
@@ -473,7 +478,7 @@ def group_from_name(name):
     return None
 
 
-def add_preview(*, name, publisher=None, year=None, root=None, group=None):
+def add_preview(*, name, publisher=None, year=None, root=None, group=None, library=None):
     """Where a Series not added yet would go: its group, the group year and the folder.
 
     Before the add Comicarr does not know the edition type, so ``$Type`` is the
@@ -484,7 +489,7 @@ def add_preview(*, name, publisher=None, year=None, root=None, group=None):
     group = series_group.clean_group(group) or group_from_name(name)
     if not fmt or not group:
         return {"enabled": bool(fmt), "group": group, "group_year": None, "folder": None, "members": 0}
-    library = _Library()
+    library = library or _Library()
     members = library.members(group)
     group_year, year_source = library.group_year(group)
     if not group_year:
@@ -525,6 +530,12 @@ def request_on_add(comic_id, group):
             _pending.pop(key, None)
         _pending[comic_id] = {"group": group, "at": now}
     return {"comic_id": comic_id, "group": group}
+
+
+def cancel_on_add(comic_id):
+    """Forget a group folder request (the add was refused)."""
+    with _lock:
+        _pending.pop(_bare_id(comic_id), None)
 
 
 def place_added_series(item, *, attempts=6, wait=5.0):
