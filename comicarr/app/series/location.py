@@ -474,15 +474,20 @@ def _series_for_added_id(comic_id):
 
 
 def place_added_series(item):
-    """Called by the add queue after each add; acts only when the add chose a root."""
+    """Called by the add queue after each add: the chosen root, then the group folder if asked for."""
+    from comicarr.app.series import group_folder
+
     root = (item or {}).get("root")
-    if not root:
-        return None
-    try:
-        return place_under_root(item["comicid"], root)
-    except Exception as e:
-        logger.warn("[SERIES-LOCATION] Added %s, but could not place it under %s: %s" % (item.get("comicid"), root, e))
-        return None
+    result = None
+    if root:
+        try:
+            result = place_under_root(item["comicid"], root)
+        except Exception as e:
+            logger.warn(
+                "[SERIES-LOCATION] Added %s, but could not place it under %s: %s" % (item.get("comicid"), root, e)
+            )
+    group_folder.place_added_series(item)
+    return result
 
 
 def place_under_root(comic_id, root, *, attempts=6, wait=5.0):

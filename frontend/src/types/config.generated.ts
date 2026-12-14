@@ -18,6 +18,7 @@ export interface ReadableConfig {
   file_format?: string;
   manga_folder_format?: string;
   manga_file_format?: string;
+  group_folder_format?: string;
   replace_spaces?: boolean;
   zero_level?: boolean;
   zero_level_n?: string;
@@ -194,6 +195,7 @@ export interface WritableConfig {
   file_format?: string;
   manga_folder_format?: string;
   manga_file_format?: string;
+  group_folder_format?: string;
   replace_spaces?: boolean;
   zero_level?: boolean;
   zero_level_n?: string;
