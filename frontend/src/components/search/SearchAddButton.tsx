@@ -14,7 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FolderChoice } from "@/components/series/FolderChoice";
+import { FolderChoice, OTHER_FOLDER } from "@/components/series/FolderChoice";
+import { GroupFolderAddOption } from "@/components/search/GroupFolderAddOption";
+import { useGroupFolderAddChoice } from "@/components/search/useGroupFolderAddChoice";
+import { requestGroupFolderOnAdd } from "@/hooks/useSeriesPlacement";
 import {
   useAddFolderChoice,
   type AddTarget,
@@ -45,6 +48,12 @@ export default function SearchAddButton({
 
   const isManga = contentType === "manga";
   const choice = useAddFolderChoice(isManga, folderOpen);
+  // Fork: put a collected edition straight into its group folder.
+  const groupChoice = useGroupFolderAddChoice(
+    comic,
+    isManga || choice.selected === OTHER_FOLDER ? null : choice.selected,
+    folderOpen,
+  );
 
   useEffect(() => {
     if (!isProcessing || !comicIdRef.current) return;
@@ -139,6 +148,12 @@ export default function SearchAddButton({
   const handleFolderAdd = async () => {
     setFolderError(null);
     try {
+      if (groupChoice.group) {
+        await requestGroupFolderOnAdd(
+          comic.comicid ?? comic.id,
+          groupChoice.group,
+        );
+      }
       await add(choice.target());
       setFolderOpen(false);
     } catch (err) {
@@ -240,6 +255,7 @@ export default function SearchAddButton({
               onOtherChange={choice.setOther}
               loading={choice.loading}
             />
+            <GroupFolderAddOption choice={groupChoice} />
             {folderError ? (
               <p role="alert" className="text-sm text-[var(--status-error)]">
                 {folderError}

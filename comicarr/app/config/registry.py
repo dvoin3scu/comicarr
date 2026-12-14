@@ -137,6 +137,15 @@ _KEYS: tuple[ConfigKey, ...] = (
     # Manga naming: empty keeps the legacy behaviour (see comicarr/app/manga/naming.py).
     ConfigKey("MANGA_FOLDER_FORMAT", str, "General", "", readable=True, writable=True),
     ConfigKey("MANGA_FILE_FORMAT", str, "General", "", readable=True, writable=True),
+    # Fork: folder for the collected editions of a series group (series/group_folder.py); empty turns it off.
+    ConfigKey(
+        "GROUP_FOLDER_FORMAT",
+        str,
+        "General",
+        "$Publisher/[$GroupYear] $Group $Type/[$Year] $Subtitle",
+        readable=True,
+        writable=True,
+    ),
     ConfigKey("REPLACE_SPACES", bool, "General", False, readable=True, writable=True),
     ConfigKey("REPLACE_CHAR", str, "General", None),
     ConfigKey("ZERO_LEVEL", bool, "General", False, readable=True, writable=True),

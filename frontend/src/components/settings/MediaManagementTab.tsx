@@ -160,6 +160,13 @@ export function MediaManagementTab({
           placeholder="/comics/Magazines"
         />
         <SettingField
+          label="Group folder format"
+          value={formData.group_folder_format ?? ""}
+          onChange={(v) => onChange("group_folder_format", v as string)}
+          helpText="Fork: where the collected editions of a series group go when you move them into their group folder (series page, or the add dialog), under the root each series is in. Use / for subfolders. Variables: $Publisher, $Group, $GroupYear, $Series, $Subtitle (the name after the group), $Year, $Type. Empty turns group folders off."
+          placeholder="$Publisher/[$GroupYear] $Group $Type/[$Year] $Subtitle"
+        />
+        <SettingField
           label={t`Magazine destination`}
           value={formData.magazine_destination_dir || ""}
           onChange={(v) => onChange("magazine_destination_dir", v as string)}

@@ -186,3 +186,146 @@ export function useRetagFiles(): UseMutationResult<
           }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Group folders: a group's collected editions side by side in one folder.
+// ---------------------------------------------------------------------------
+
+export type GroupFolderStatus = "move" | "in_place" | "not_eligible";
+
+export interface GroupFolderPlan {
+  comic_id: string;
+  name: string | null;
+  year: string | null;
+  type: string | null;
+  group: string | null;
+  source: SeriesGroupSource;
+  needs_confirmation: boolean;
+  current: string | null;
+  target: string | null;
+  status: GroupFolderStatus;
+  reason: string | null;
+}
+
+export interface GroupFolderView {
+  enabled: boolean;
+  format: string | null;
+  group: string | null;
+  source: SeriesGroupSource;
+  group_year: string | null;
+  group_year_source: "saved" | "series" | "members" | null;
+  container: string | null;
+  series: GroupFolderPlan;
+  members: GroupFolderPlan[];
+  to_move: number;
+}
+
+export interface GroupFolderMoveResult {
+  group: string;
+  moved: number;
+  errors: number;
+  results: {
+    comic_id: string;
+    name: string | null;
+    target: string | null;
+    status: "moved" | "in_place" | "skipped" | "error";
+    reason?: string;
+    files_moved?: number;
+  }[];
+}
+
+export interface GroupFolderPreview {
+  enabled: boolean;
+  group: string | null;
+  group_year: string | null;
+  folder: string | null;
+  members: number;
+}
+
+export interface GroupFolderPreviewInput {
+  name: string;
+  publisher?: string | null;
+  year?: string | null;
+  root?: string | null;
+}
+
+export function useGroupFolder(
+  comicId: string,
+): UseQueryResult<GroupFolderView> {
+  return useQuery({
+    queryKey: ["series", comicId, "group-folder"],
+    queryFn: () =>
+      apiRequest<GroupFolderView>("GET", `/api/series/${comicId}/group-folder`),
+  });
+}
+
+export interface GroupFolderMoveInput {
+  comicId: string;
+  comicIds: string[];
+  /** Record a group worked out from the name as chosen, so those series can move. */
+  confirm: boolean;
+}
+
+export function useMoveToGroupFolder(): UseMutationResult<
+  GroupFolderMoveResult,
+  Error,
+  GroupFolderMoveInput
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ comicId, comicIds, confirm }) =>
+      apiRequest<GroupFolderMoveResult>(
+        "POST",
+        `/api/series/${comicId}/group-folder`,
+        { comic_ids: comicIds, confirm },
+      ),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["series"] });
+    },
+  });
+}
+
+export function useSetGroupYear(): UseMutationResult<
+  { group: string; year: string | null },
+  Error,
+  { group: string; year: string | null }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ group, year }) =>
+      apiRequest<{ group: string; year: string | null }>(
+        "PUT",
+        "/api/series-groups/year",
+        { group, year },
+      ),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["series"] });
+    },
+  });
+}
+
+export function useGroupFolderPreview(
+  input: GroupFolderPreviewInput,
+  enabled: boolean,
+): UseQueryResult<GroupFolderPreview> {
+  return useQuery({
+    queryKey: ["group-folder-preview", input],
+    queryFn: () =>
+      apiRequest<GroupFolderPreview>(
+        "POST",
+        "/api/group-folder/preview",
+        input,
+      ),
+    enabled: enabled && Boolean(input.name),
+    staleTime: 30_000,
+  });
+}
+
+/** Ask for a series about to be added to go into ``group``'s folder once it is added. */
+export function requestGroupFolderOnAdd(comicId: string, group: string) {
+  return apiRequest<{ comic_id: string; group: string }>(
+    "POST",
+    "/api/group-folder/on-add",
+    { comic_id: comicId, group },
+  );
+}

@@ -26,6 +26,7 @@ import { SeriesContentKind } from "@/components/series/SeriesContentKind";
 import { SeriesSearchProviders } from "@/components/series/SeriesSearchProviders";
 import { SeriesFolder } from "@/components/series/SeriesFolder";
 import { SeriesGroupPanel } from "@/components/series/SeriesGroupPanel";
+import { GroupFolderPanel } from "@/components/series/GroupFolderPanel";
 import { SeriesFilesMenu } from "@/components/series/SeriesFilesMenu";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -1701,7 +1702,10 @@ export default function SeriesDetailPage() {
             ) : null}
             {comicId ? (
               <section>
-                <SeriesGroupPanel comicId={comicId} />
+                <div className="grid gap-3">
+                  <SeriesGroupPanel comicId={comicId} />
+                  <GroupFolderPanel comicId={comicId} />
+                </div>
               </section>
             ) : null}
             {comicId && seriesData.searchProviders ? (

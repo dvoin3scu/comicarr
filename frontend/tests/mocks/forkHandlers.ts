@@ -19,4 +19,27 @@ export const forkHandlers = [
   http.get("/api/series/:comicId/series-group", () =>
     HttpResponse.json({ value: null, source: null, chosen: false }),
   ),
+  http.get("/api/series/:comicId/group-folder", () =>
+    HttpResponse.json({
+      enabled: true,
+      format: null,
+      group: null,
+      source: null,
+      group_year: null,
+      group_year_source: null,
+      container: null,
+      series: null,
+      members: [],
+      to_move: 0,
+    }),
+  ),
+  http.post("/api/group-folder/preview", () =>
+    HttpResponse.json({
+      enabled: true,
+      group: null,
+      group_year: null,
+      folder: null,
+      members: 0,
+    }),
+  ),
 ];

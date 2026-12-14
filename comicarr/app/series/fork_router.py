@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 
 from comicarr.app.core.context import AppContext, get_context
 from comicarr.app.core.security import require_session
-from comicarr.app.series import file_actions, series_group
+from comicarr.app.series import file_actions, group_folder, series_group
 from comicarr.app.series import location as series_locations
 from comicarr.app.series import queries as series_queries
 
@@ -114,3 +114,87 @@ def preview_series_rename(comic_id: str, request_body: dict = None):
 def rename_series_files(comic_id: str, request_body: dict = None):
     """Rename the Series' files (or the given issues') to the naming format."""
     return _file_action(file_actions.rename_files, comic_id, request_body)
+
+
+# ---------------------------------------------------------------------------
+# Group folders: the collected editions of a group side by side in one folder.
+# ---------------------------------------------------------------------------
+
+
+def _group_folder_call(action):
+    try:
+        return action()
+    except group_folder.GroupFolderError as e:
+        return JSONResponse(status_code=e.status, content={"detail": e.detail})
+    except series_locations.SeriesLocationError as e:
+        return JSONResponse(status_code=e.status, content={"detail": e.detail})
+
+
+@router.get("/series/{comic_id}/group-folder", dependencies=[Depends(require_session)])
+def get_group_folder(comic_id: str):
+    """This series' group folder, and where each member of its group is and would go."""
+    return _group_folder_call(lambda: group_folder.group_view(comic_id))
+
+
+@router.post("/series/{comic_id}/group-folder", dependencies=[Depends(require_session)])
+def move_to_group_folder(comic_id: str, request_body: dict = None, ctx: AppContext = Depends(get_context)):
+    """Move members of this series' group into the group folder.
+
+    Body: ``comic_ids`` (default: this series) and ``confirm`` (record a group
+    worked out from the name as chosen, so those members can move).
+    """
+    body = request_body if isinstance(request_body, dict) else {}
+    comic_ids = body.get("comic_ids")
+    if comic_ids is not None and (
+        not isinstance(comic_ids, list) or not comic_ids or not all(isinstance(i, (str, int)) for i in comic_ids)
+    ):
+        return JSONResponse(status_code=400, content={"detail": "comic_ids must be a non-empty list of series IDs."})
+    confirm = body.get("confirm") is True
+    return _group_folder_call(lambda: group_folder.move_to_group_folder(ctx, comic_id, comic_ids, confirm=confirm))
+
+
+@router.put("/series-groups/year", dependencies=[Depends(require_session)])
+def set_group_year(request_body: dict = None):
+    """Set a group folder's year (``year``: four digits), or null to work it out again."""
+    body = request_body if isinstance(request_body, dict) else {}
+    group = body.get("group")
+    year = body.get("year")
+    if not isinstance(group, str) or not group.strip():
+        return JSONResponse(status_code=400, content={"detail": "Name the group."})
+    if year is not None and not isinstance(year, (str, int)):
+        return JSONResponse(status_code=400, content={"detail": "year must be four digits or null."})
+
+    def save():
+        group_folder.save_year(group, None if year is None else str(year))
+        return {"group": group.strip(), "year": None if year is None else str(year)}
+
+    return _group_folder_call(save)
+
+
+@router.post("/group-folder/preview", dependencies=[Depends(require_session)])
+def preview_group_folder(request_body: dict = None):
+    """Where a series not added yet would go in its group folder (``name``, ``publisher``, ``year``, ``root``)."""
+    body = request_body if isinstance(request_body, dict) else {}
+    name = body.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return JSONResponse(status_code=400, content={"detail": "Give the series name."})
+
+    def text(key):
+        value = body.get(key)
+        return str(value) if isinstance(value, (str, int)) and str(value).strip() else None
+
+    return _group_folder_call(
+        lambda: group_folder.add_preview(
+            name=name, publisher=text("publisher"), year=text("year"), root=text("root"), group=text("group")
+        )
+    )
+
+
+@router.post("/group-folder/on-add", dependencies=[Depends(require_session)])
+def group_folder_on_add(request_body: dict = None):
+    """Ask for a series being added (``comic_id``) to go into ``group``'s folder once it is added."""
+    body = request_body if isinstance(request_body, dict) else {}
+    comic_id, group = body.get("comic_id"), body.get("group")
+    if not isinstance(comic_id, (str, int)) or not isinstance(group, str):
+        return JSONResponse(status_code=400, content={"detail": "Give comic_id and group."})
+    return _group_folder_call(lambda: group_folder.request_on_add(str(comic_id), group))
