@@ -219,6 +219,9 @@ export interface GroupFolderView {
   source: SeriesGroupSource;
   group_year: string | null;
   group_year_source: "saved" | "series" | "members" | null;
+  /** The edition type in the group folder's name (TPB, HC, …), the same for every member. */
+  group_type: string | null;
+  group_type_source: "saved" | "members" | "default" | null;
   container: string | null;
   series: GroupFolderPlan;
   members: GroupFolderPlan[];
@@ -290,18 +293,25 @@ export function useMoveToGroupFolder(): UseMutationResult<
   });
 }
 
+export interface GroupYearInput {
+  group: string;
+  /** Four digits, or null to work the year and type out again. */
+  year: string | null;
+  type?: string | null;
+}
+
 export function useSetGroupYear(): UseMutationResult<
-  { group: string; year: string | null },
+  GroupYearInput,
   Error,
-  { group: string; year: string | null }
+  GroupYearInput
 > {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ group, year }) =>
-      apiRequest<{ group: string; year: string | null }>(
+    mutationFn: ({ group, year, type }) =>
+      apiRequest<GroupYearInput>(
         "PUT",
         "/api/series-groups/year",
-        { group, year },
+        type ? { group, year, type } : { group, year },
       ),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["series"] });
