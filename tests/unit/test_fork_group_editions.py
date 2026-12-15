@@ -15,7 +15,18 @@ import pytest
 
 from comicarr.app.series import fork_router, group_editions, group_folder
 
-from .test_fork_group_folder import BLOOD, MAIN, WORM, _blade, _container, _series, library
+from comicarr.app.core import db
+
+from .test_fork_group_folder import (
+    BLOOD,
+    MAIN,
+    WORM,
+    _blade,
+    _container,
+    _no_pending_requests,
+    _series,
+    library,
+)
 
 
 def _result(comic_id, name, year, publisher="Dark Horse", haveit="No"):
@@ -102,7 +113,20 @@ def test_a_failed_search_is_an_error(library):
             group_editions.candidates(MAIN)
 
 
-def test_manga_has_no_editions_to_add(library):
+def test_adding_from_a_series_catalogued_as_manga_adds_manga(library):
+    _blade(library)
+    db.upsert("comics", {"ContentType": "manga", "ContentKindSetBy": "operator"}, {"ComicID": BLOOD})
+    with patch("comicarr.app.search.service.add_comic", return_value={"success": True}):
+        result = group_editions.add_editions(library.ctx, BLOOD, ["40289"])
+        forced = group_editions.add_editions(library.ctx, BLOOD, ["40290"], content_type="comic")
+    assert result["content_type"] == "manga"
+    assert group_folder._pending["40289"]["content_type"] == "manga"
+    assert forced["content_type"] == "comic"
+    with pytest.raises(group_editions.GroupEditionsError):
+        group_editions.add_editions(library.ctx, BLOOD, ["1"], content_type="magazine")
+
+
+def test_mangadex_series_have_no_editions_to_add(library):
     _series("md-1", "Berserk", "1990", library.comics / "Berserk", ContentType="manga")
     with pytest.raises(group_editions.GroupEditionsError):
         group_editions.candidates("md-1")

@@ -52,7 +52,7 @@ def group_for(comic_id):
     """The group to look for from this Series: its group, else the name before its colon, else its name."""
     view = group_folder.group_view(comic_id)
     if view["manga"]:
-        raise GroupEditionsError("Manga series have no collected editions to add here.")
+        raise GroupEditionsError("MangaDex and MyAnimeList series have no collected editions to add here.")
     if not view["enabled"]:
         raise GroupEditionsError("Group folders are off: set a group folder format in Settings.")
     group = view["search_group"]
@@ -156,20 +156,29 @@ def candidates(comic_id, root=None):
         "root": root,
         "roots": series_location.placement_roots(config),
         "publishers": sorted(publishers),
+        "content_type": view["content_type"],
         "suggested": sum(1 for e in results if e["status"] == STATUS_SUGGESTED),
         "results": results,
     }
 
 
-def add_editions(ctx, comic_id, comic_ids, root=None):
-    """Queue the chosen editions, each asked to move into the group folder once added."""
+def add_editions(ctx, comic_id, comic_ids, root=None, content_type=None):
+    """Queue the chosen editions, each asked to move into the group folder once added.
+
+    ``content_type`` "manga" catalogues them as manga once added; None follows
+    the Series the dialog was opened from.
+    """
     from comicarr.app.search import service as search_service
 
     if not isinstance(comic_ids, list) or not comic_ids:
         raise GroupEditionsError("Choose at least one series.")
     if len(comic_ids) > MAX_ADDS:
         raise GroupEditionsError("Add at most %d series at a time." % MAX_ADDS)
-    _view, group = group_for(comic_id)
+    view, group = group_for(comic_id)
+    if content_type is None:
+        content_type = view["content_type"]
+    if content_type not in ("comic", "manga"):
+        raise GroupEditionsError("content_type must be comic or manga.")
     config = getattr(ctx, "config", None) or runtime.current().config
     chosen_root = series_location.matching_placement_root(root, config) if root else None
     if root and not chosen_root:
@@ -178,7 +187,7 @@ def add_editions(ctx, comic_id, comic_ids, root=None):
     queued, failed = [], []
     for edition_id in [str(i) for i in comic_ids]:
         try:
-            group_folder.request_on_add(edition_id, group)
+            group_folder.request_on_add(edition_id, group, content_type=content_type)
             result = search_service.add_comic(ctx, edition_id, root=chosen_root)
         except Exception as e:
             logger.warn("[GROUP-EDITIONS] Could not queue %s: %s" % (edition_id, e))
@@ -189,4 +198,4 @@ def add_editions(ctx, comic_id, comic_ids, root=None):
             group_folder.cancel_on_add(edition_id)
             failed.append({"comic_id": edition_id, "reason": result.get("error") or "Could not queue it."})
     logger.info("[GROUP-EDITIONS] Queued %d edition(s) of %s" % (len(queued), group))
-    return {"group": group, "root": chosen_root, "queued": queued, "failed": failed}
+    return {"group": group, "root": chosen_root, "content_type": content_type, "queued": queued, "failed": failed}

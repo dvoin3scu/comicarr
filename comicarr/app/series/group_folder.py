@@ -309,6 +309,19 @@ class _Library:
         return None, None
 
 
+def provider_manga(row):
+    """A Series from MangaDex or MyAnimeList: chapters, not collected editions, so no group folder.
+
+    A ComicVine series catalogued as manga (a licensed manga's volumes) does
+    get one: what counts is where its metadata comes from, not its content kind.
+    """
+    return series_kind.provider_of(row) in series_kind.MANGA_PROVIDERS
+
+
+def content_kind(row):
+    return "manga" if series_kind.is_manga(row) else "comic"
+
+
 def _plan_row(library, row, config, fmt):
     comic_id = str(row["ComicID"])
     group, source = library.group_of(comic_id)
@@ -328,8 +341,8 @@ def _plan_row(library, row, config, fmt):
     }
     if not fmt:
         plan["reason"] = "Group folders are off: the group folder format is empty."
-    elif series_kind.is_manga(row):
-        plan["reason"] = "Manga series use the manga folder format."
+    elif provider_manga(row):
+        plan["reason"] = "MangaDex and MyAnimeList series use the manga folder format."
     elif not group:
         plan["reason"] = "This series has no group."
     elif _key(group) == _key(row.get("ComicName")):
@@ -372,7 +385,9 @@ def group_view(comic_id):
             break
     return {
         "enabled": bool(fmt),
-        "manga": series_kind.is_manga(row),
+        # True only for MangaDex/MyAnimeList series, which have no group folder.
+        "manga": provider_manga(row),
+        "content_type": content_kind(row),
         # The group the "Add collected editions" search looks for.
         "search_group": group
         or group_from_name(row.get("ComicName"))
@@ -516,8 +531,12 @@ def add_preview(*, name, publisher=None, year=None, root=None, group=None, libra
     }
 
 
-def request_on_add(comic_id, group):
-    """Remember that the Series being added goes into ``group``'s folder once it is added."""
+def request_on_add(comic_id, group, content_type=None):
+    """Remember that the Series being added goes into ``group``'s folder once it is added.
+
+    ``content_type="manga"`` also catalogues it as manga, after the move, so the
+    chosen group folder stays its folder.
+    """
     group = series_group.clean_group(group)
     comic_id = _bare_id(comic_id)
     if not comic_id or not group:
@@ -528,7 +547,7 @@ def request_on_add(comic_id, group):
     with _lock:
         for key in [key for key, value in _pending.items() if now - value["at"] > _PENDING_TTL]:
             _pending.pop(key, None)
-        _pending[comic_id] = {"group": group, "at": now}
+        _pending[comic_id] = {"group": group, "content_type": content_type, "at": now}
     return {"comic_id": comic_id, "group": group}
 
 
@@ -551,22 +570,29 @@ def place_added_series(item, *, attempts=6, wait=5.0):
             logger.warn("[GROUP-FOLDER] %s was not added, so it cannot go into a group folder" % comic_id)
             return None
         series_group.set_choice(comic_id, request["group"])
+        ctx = SimpleNamespace(config=runtime.current().config)
         view = group_view(comic_id)
         plan = view["series"]
+        result = None
         if plan["status"] != STATUS_MOVE:
             logger.info("[GROUP-FOLDER] %s stays where it is: %s" % (comic_id, plan["reason"] or "already in place"))
-            return None
-        if view["group_year"]:
-            _remember_year(view["group"], view["group_year"])
-        ctx = SimpleNamespace(config=runtime.current().config)
-        for attempt in range(1, attempts + 1):
-            try:
-                return _move_one(ctx, plan)
-            except series_location.SeriesLocationError as e:
-                if e.status == 409 and attempt < attempts:
-                    time.sleep(wait)
-                    continue
-                raise
+        else:
+            if view["group_year"]:
+                _remember_year(view["group"], view["group_year"])
+            for attempt in range(1, attempts + 1):
+                try:
+                    result = _move_one(ctx, plan)
+                    break
+                except series_location.SeriesLocationError as e:
+                    if e.status == 409 and attempt < attempts:
+                        time.sleep(wait)
+                        continue
+                    raise
+        if request.get("content_type") == "manga" and view["content_type"] != "manga":
+            from comicarr.app.series import service as series_service
+
+            series_service.update_content_kind(ctx, comic_id, "manga")
+        return result
     except Exception as e:
         logger.warn("[GROUP-FOLDER] Added %s, but could not move it into its group folder: %s" % (comic_id, e))
     return None

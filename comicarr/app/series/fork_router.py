@@ -210,10 +210,18 @@ def search_group_editions(comic_id: str, request_body: dict = None):
 
 @router.post("/series/{comic_id}/group-editions/add", dependencies=[Depends(require_session)])
 def add_group_editions(comic_id: str, request_body: dict = None, ctx: AppContext = Depends(get_context)):
-    """Queue the chosen editions (``comic_ids``) under ``root``, each going into the group folder once added."""
+    """Queue the chosen editions (``comic_ids``) under ``root``, each going into the group folder once added.
+
+    ``content_type`` ("comic" or "manga") catalogues them once added; omitted, it follows this series.
+    """
     body = request_body if isinstance(request_body, dict) else {}
     comic_ids = body.get("comic_ids")
     if not isinstance(comic_ids, list) or not comic_ids or not all(isinstance(i, (str, int)) for i in comic_ids):
         return JSONResponse(status_code=400, content={"detail": "comic_ids must be a non-empty list of series IDs."})
     root = body.get("root") if isinstance(body.get("root"), str) else None
-    return _group_folder_call(lambda: group_editions.add_editions(ctx, comic_id, comic_ids, root=root))
+    content_type = body.get("content_type")
+    if content_type is not None and content_type not in ("comic", "manga"):
+        return JSONResponse(status_code=400, content={"detail": "content_type must be comic or manga."})
+    return _group_folder_call(
+        lambda: group_editions.add_editions(ctx, comic_id, comic_ids, root=root, content_type=content_type)
+    )

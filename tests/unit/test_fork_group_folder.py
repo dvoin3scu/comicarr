@@ -70,6 +70,13 @@ def library(tmp_path, monkeypatch):
     shutdown_engine()
 
 
+@pytest.fixture(autouse=True)
+def _no_pending_requests():
+    group_folder._pending.clear()
+    yield
+    group_folder._pending.clear()
+
+
 def _series(comic_id, name, year, location, *, booktype="TPB", publisher="Dark Horse", collects=None, **extra):
     db.upsert(
         "comics",
@@ -188,10 +195,21 @@ def test_a_group_from_the_name_alone_needs_confirmation(library):
     assert series_group.load_choices() == {}
 
 
-def test_manga_never_uses_a_group_folder(library):
+def test_mangadex_series_never_use_a_group_folder(library):
     _series("md-1", "Berserk: Deluxe", "2019", library.comics / "x", ContentType="manga")
-    plan = group_folder.group_view("md-1")["series"]
-    assert plan["status"] == group_folder.STATUS_NOT_ELIGIBLE
+    view = group_folder.group_view("md-1")
+    assert view["manga"] is True
+    assert view["series"]["status"] == group_folder.STATUS_NOT_ELIGIBLE
+
+
+def test_a_comicvine_series_catalogued_as_manga_uses_its_group_folder(library):
+    _blade(library)
+    db.upsert("comics", {"ContentType": "manga", "ContentKindSetBy": "operator"}, {"ComicID": BLOOD})
+    view = group_folder.group_view(BLOOD)
+    assert view["manga"] is False
+    assert view["content_type"] == "manga"
+    assert view["series"]["status"] == group_folder.STATUS_MOVE
+    assert view["series"]["target"] == str(_container(library) / "[1996] Blood of a Thousand")
 
 
 # --- moving ------------------------------------------------------------------
@@ -330,3 +348,19 @@ def test_routes(library):
 
     on_add = fork_router.group_folder_on_add({"comic_id": "1", "group": "Blade of the Immortal"})
     assert on_add == {"comic_id": "1", "group": "Blade of the Immortal"}
+
+
+def test_an_add_asked_as_manga_is_catalogued_after_the_move(library):
+    _blade(library)
+    dreamsong = "40289"
+    group_folder.request_on_add(dreamsong, "Blade of the Immortal", content_type="manga")
+    folder = library.collected / "Dark Horse" / "[1998] Blade of the Immortal Dreamsong TPB"
+    folder.mkdir(parents=True)
+    _series(dreamsong, "Blade of the Immortal: Dreamsong", "1998", folder)
+
+    group_folder.place_added_series({"comicid": dreamsong}, wait=0)
+
+    row = db.raw_select_one("SELECT ComicLocation, ContentType, dirlocked FROM comics WHERE ComicID=?", [dreamsong])
+    assert row["ContentType"] == "manga"
+    assert row["ComicLocation"] == str(_container(library) / "[1998] Dreamsong")
+    assert int(row["dirlocked"]) == 1
