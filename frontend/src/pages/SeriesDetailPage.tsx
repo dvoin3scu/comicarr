@@ -1679,7 +1679,7 @@ export default function SeriesDetailPage() {
           </>
         ) : (
           <div
-            className="grid max-w-[720px] gap-4 px-8 py-6 2xl:max-w-none 2xl:grid-cols-[minmax(0,720px)_minmax(0,460px)] 2xl:items-start"
+            className="grid max-w-[720px] gap-4 px-8 py-6 2xl:max-w-[1456px] 2xl:grid-cols-[repeat(2,minmax(0,720px))] 2xl:items-start"
             data-testid="series-settings"
           >
             <section>
