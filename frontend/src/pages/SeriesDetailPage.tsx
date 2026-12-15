@@ -1679,7 +1679,7 @@ export default function SeriesDetailPage() {
           </>
         ) : (
           <div
-            className="grid max-w-[720px] gap-4 px-8 py-6"
+            className="grid max-w-[720px] gap-4 px-8 py-6 2xl:max-w-none 2xl:grid-cols-[minmax(0,720px)_minmax(0,460px)] 2xl:items-start"
             data-testid="series-settings"
           >
             <section>
@@ -1701,8 +1701,9 @@ export default function SeriesDetailPage() {
               </section>
             ) : null}
             {comicId ? (
-              <section>
-                <div className="grid gap-3">
+              // Fork: beside upstream's cards on wide screens, after the library folder otherwise.
+              <section className="2xl:col-start-2 2xl:row-span-4 2xl:row-start-1">
+                <div className="grid gap-4">
                   <SeriesGroupPanel comicId={comicId} />
                   <GroupFolderPanel comicId={comicId} />
                 </div>

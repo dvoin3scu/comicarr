@@ -194,21 +194,23 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
               : ""}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid justify-items-start gap-2">
           {editionsButton}
-          <Button variant="outline" size="sm" onClick={openYear}>
-            <CalendarDays aria-hidden="true" />
-            Year
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={openMove}
-            disabled={movable.length === 0}
-          >
-            <FolderInput aria-hidden="true" />
-            Move to group folder…
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={openYear}>
+              <CalendarDays aria-hidden="true" />
+              Year
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={openMove}
+              disabled={movable.length === 0}
+            >
+              <FolderInput aria-hidden="true" />
+              Move to group folder…
+            </Button>
+          </div>
         </div>
       </div>
 
