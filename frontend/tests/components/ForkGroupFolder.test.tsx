@@ -49,6 +49,8 @@ function groupView(members: GroupFolderPlan[]) {
     source: "collects",
     group_year: "1996",
     group_year_source: "series",
+    group_type: "TPB",
+    group_type_source: "members",
     container: CONTAINER,
     series: members[0],
     members,
@@ -177,12 +179,17 @@ describe("Group folder card", () => {
 
     await user.click(await screen.findByRole("button", { name: "Year" }));
     const input = await screen.findByLabelText("Year");
+    expect((screen.getByLabelText("Type") as HTMLInputElement).value).toBe(
+      "TPB",
+    );
     await user.clear(input);
     await user.type(input, "1997");
     await user.click(screen.getByRole("button", { name: "Save year" }));
 
     await waitFor(() =>
-      expect(sent).toEqual([{ group: "Blade of the Immortal", year: "1997" }]),
+      expect(sent).toEqual([
+        { group: "Blade of the Immortal", year: "1997", type: "TPB" },
+      ]),
     );
   });
 });

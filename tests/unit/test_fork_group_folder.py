@@ -10,6 +10,7 @@
 """Fork: collected editions of a series group side by side in one group folder."""
 
 import json
+import os
 import queue
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -229,7 +230,9 @@ def test_moving_the_group_moves_files_and_saves_the_year(library):
     row = db.raw_select_one("SELECT ComicLocation, dirlocked FROM comics WHERE ComicID=?", [WORM])
     assert row["ComicLocation"] == str(worm)
     assert int(row["dirlocked"]) == 1
-    assert group_folder.load_years() == {"blade of the immortal": {"group": "Blade of the Immortal", "year": "1996"}}
+    assert group_folder.load_years() == {
+        "blade of the immortal": {"group": "Blade of the Immortal", "year": "1996", "type": "TPB"}
+    }
     assert group_folder.group_view(BLOOD)["to_move"] == 0
 
 
@@ -364,3 +367,52 @@ def test_an_add_asked_as_manga_is_catalogued_after_the_move(library):
     assert row["ContentType"] == "manga"
     assert row["ComicLocation"] == str(_container(library) / "[1998] Dreamsong")
     assert int(row["dirlocked"]) == 1
+
+
+LINK = [{"comicid": MAIN, "series": "Blade of the Immortal"}]
+
+
+def test_members_with_mixed_types_share_one_group_folder(library):
+    """ComicVine types single-book editions TPB, One-Shot or nothing; the group folder must not split."""
+    _blade(library)
+    _series(
+        "40291", "Blade of the Immortal: Footsteps", "2010", library.collected / "a", booktype="One-Shot", collects=LINK
+    )
+    _series(
+        "40292", "Blade of the Immortal: On Silent Wings", "1999", library.collected / "b", booktype=None, collects=LINK
+    )
+    _series(
+        "40293", "Blade of the Immortal: Massacre", "2011", library.collected / "c", booktype="Print", collects=LINK
+    )
+
+    view = group_folder.group_view(BLOOD)
+    assert view["group_type"] == "TPB"
+    assert view["group_type_source"] == "members"
+    containers = {os.path.dirname(m["target"]) for m in view["members"]}
+    assert len(view["members"]) == 5
+    assert containers == {str(_container(library))}
+
+
+def test_an_old_format_with_type_in_the_group_folder_uses_the_group_type(library):
+    library.config.GROUP_FOLDER_FORMAT = "$Publisher/[$GroupYear] $Group $Type/[$Year] $Subtitle $Type"
+    _blade(library)
+    _series(
+        "40291", "Blade of the Immortal: Footsteps", "2010", library.collected / "a", booktype="One-Shot", collects=LINK
+    )
+    target = group_folder.group_view("40291")["series"]["target"]
+    assert target == str(_container(library) / "[2010] Footsteps One-Shot")
+
+
+def test_the_type_is_saved_with_the_year_and_can_be_changed(library):
+    _blade(library)
+    group_folder.move_to_group_folder(library.ctx, BLOOD, [BLOOD])
+    _series("40291", "Blade of the Immortal: Footsteps", "2010", library.collected / "a", booktype="HC", collects=LINK)
+    _series("40292", "Blade of the Immortal: Massacre", "2011", library.collected / "b", booktype="HC", collects=LINK)
+    _series("40293", "Blade of the Immortal: Scarlet", "2011", library.collected / "c", booktype="HC", collects=LINK)
+    assert group_folder.group_view(BLOOD)["group_type"] == "TPB"
+
+    group_folder.save_year("Blade of the Immortal", "1996", "omnibus")
+    view = group_folder.group_view(BLOOD)
+    assert (view["group_type"], view["group_type_source"]) == ("Omnibus", "saved")
+    with pytest.raises(group_folder.GroupFolderError):
+        group_folder.save_year("Blade of the Immortal", "1996", "x" * 30)

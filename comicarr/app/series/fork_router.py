@@ -155,18 +155,21 @@ def move_to_group_folder(comic_id: str, request_body: dict = None, ctx: AppConte
 
 @router.put("/series-groups/year", dependencies=[Depends(require_session)])
 def set_group_year(request_body: dict = None):
-    """Set a group folder's year (``year``: four digits), or null to work it out again."""
+    """Set a group folder's year (``year``: four digits) and type (``type``, optional), or year null to work both out again."""
     body = request_body if isinstance(request_body, dict) else {}
     group = body.get("group")
     year = body.get("year")
+    group_type = body.get("type")
+    if group_type is not None and not isinstance(group_type, str):
+        return JSONResponse(status_code=400, content={"detail": "type must be text."})
     if not isinstance(group, str) or not group.strip():
         return JSONResponse(status_code=400, content={"detail": "Name the group."})
     if year is not None and not isinstance(year, (str, int)):
         return JSONResponse(status_code=400, content={"detail": "year must be four digits or null."})
 
     def save():
-        group_folder.save_year(group, None if year is None else str(year))
-        return {"group": group.strip(), "year": None if year is None else str(year)}
+        group_folder.save_year(group, None if year is None else str(year), group_type)
+        return {"group": group.strip(), "year": None if year is None else str(year), "type": group_type}
 
     return _group_folder_call(save)
 

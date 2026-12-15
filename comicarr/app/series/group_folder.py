@@ -25,9 +25,12 @@ it as the operator's choice. The group's own Series (the single issues) never
 moves. Each member keeps its own folder, so the "one folder per Series" rule of
 ``location.validate_series_folder`` still holds.
 
-``$GroupYear`` is saved the first time a group folder is used, in
-``series_group_folders.json`` next to the database, so a member added later
-never opens a second group folder.
+``$GroupYear`` and the group's edition type are saved the first time a group
+folder is used, in ``series_group_folders.json`` next to the database, so a
+member added later never opens a second group folder. In every part of the
+format but the last, ``$Type`` is the group's type, not the member's: ComicVine
+gives single-book editions mixed types (TPB, One-Shot, none), and one group
+folder per type would split the group.
 """
 
 import json
@@ -48,7 +51,7 @@ from comicarr.app.series import location as series_location
 from comicarr.app.series import queries as series_queries
 from comicarr.app.series import series_group
 
-DEFAULT_FORMAT = "$Publisher/[$GroupYear] $Group $Type/[$Year] $Subtitle"
+DEFAULT_FORMAT = "$Publisher/[$GroupYear] $Group $GroupType/[$Year] $Subtitle"
 FILE_NAME = "series_group_folders.json"
 
 STATUS_MOVE = "move"
@@ -60,7 +63,10 @@ STATUS_NOT_ELIGIBLE = "not_eligible"
 CONFIRMED_SOURCES = frozenset({series_group.SOURCE_CHOSEN, series_group.SOURCE_COLLECTS})
 
 # Longest first, so "$GroupYear" is not read as "$Group" + "Year".
-TOKENS = ("$GroupYear", "$Group", "$Publisher", "$Subtitle", "$Series", "$Year", "$Type")
+TOKENS = ("$GroupYear", "$GroupType", "$Group", "$Publisher", "$Subtitle", "$Series", "$Year", "$Type")
+
+DEFAULT_GROUP_TYPE = "TPB"
+GROUP_TYPES = {"tpb": "TPB", "hc": "HC", "gn": "GN", "omnibus": "Omnibus"}
 
 _lock = threading.Lock()
 _pending = {}
@@ -134,32 +140,50 @@ def _key(group):
     return (series_group.clean_group(group) or "").casefold()
 
 
-def save_year(group, year):
-    """Record the year of a group folder; None forgets it (worked out again)."""
+def _clean_type(value):
+    value = re.sub(r"\s+", " ", str(value or "")).strip()
+    if not value or value.lower() in ("none", "print", "one-shot", "one shot"):
+        return None
+    return GROUP_TYPES.get(value.lower(), value if len(value) <= 20 else None)
+
+
+def save_year(group, year, group_type=None):
+    """Record the year (and optionally the type) of a group folder; a None year forgets both."""
     key = _key(group)
     if not key:
         raise GroupFolderError("Name a group.")
     if year is not None and not _clean_year(year):
         raise GroupFolderError("The year must have four digits, such as 1996.")
+    if group_type is not None and group_type != "" and not _clean_type(group_type):
+        raise GroupFolderError("The type must be an edition type such as TPB, HC, GN or Omnibus.")
     with _lock:
         years = load_years()
         if year is None:
             years.pop(key, None)
         else:
-            years[key] = {"group": series_group.clean_group(group), "year": _clean_year(year)}
+            entry = {"group": series_group.clean_group(group), "year": _clean_year(year)}
+            kept = _clean_type((years.get(key) or {}).get("type"))
+            chosen = _clean_type(group_type) if group_type else kept
+            if chosen:
+                entry["type"] = chosen
+            years[key] = entry
         _write_years(years)
 
 
-def _remember_year(group, year):
-    """Save a worked-out year the first time a group folder is used."""
+def _remember(group, year, group_type):
+    """Save the worked-out year and type the first time a group folder is used."""
     key = _key(group)
     if not key or not _clean_year(year):
         return
     with _lock:
         years = load_years()
-        if key in years:
+        entry = years.get(key)
+        if entry and _clean_type(entry.get("type")):
             return
-        years[key] = {"group": series_group.clean_group(group), "year": _clean_year(year)}
+        entry = entry or {"group": series_group.clean_group(group), "year": _clean_year(year)}
+        if _clean_type(group_type):
+            entry["type"] = _clean_type(group_type)
+        years[key] = entry
         _write_years(years)
 
 
@@ -205,10 +229,17 @@ def subtitle(name, group):
 
 
 def render(fmt, values):
-    """The relative folder for ``values``; each "/" is a subfolder. Empty parts are dropped."""
+    """The relative folder for ``values``; each "/" is a subfolder. Empty parts are dropped.
+
+    ``$Type`` is the group's type in the group folder parts (all but the last),
+    so every member lands in the same group folder.
+    """
     parts = []
-    for segment in fmt.split("/"):
+    segments = fmt.split("/")
+    for index, segment in enumerate(segments):
         out = segment
+        if index < len(segments) - 1:
+            out = out.replace("$Type", "$GroupType")
         for token in TOKENS:
             out = out.replace(token, values.get(token, ""))
         out = re.sub(r"\[\s*\]|\(\s*\)", "", out)
@@ -219,12 +250,13 @@ def render(fmt, values):
     return "/".join(parts)
 
 
-def _values(row, group, group_year):
+def _values(row, group, group_year, group_type=None):
     publisher = _safe(re.sub("!", "", _text(row.get("ComicPublisher"))))
     return {
         "$Publisher": publisher,
         "$Group": _safe(group),
         "$GroupYear": _clean_year(group_year) or "",
+        "$GroupType": _safe(_clean_type(group_type) or ""),
         "$Series": _safe(row.get("ComicName")),
         "$Subtitle": _safe(subtitle(row.get("ComicName"), group)),
         "$Year": _clean_year(row.get("ComicYear")) or "",
@@ -308,6 +340,20 @@ class _Library:
             return min(members), "members"
         return None, None
 
+    def group_type(self, group):
+        """``(type, source)``: saved, else the members' most common edition type, else TPB."""
+        saved = _clean_type((self.years.get(_key(group)) or {}).get("type"))
+        if saved:
+            return saved, "saved"
+        counts = {}
+        for row in self.members(group):
+            value = _clean_type(_book_type(row))
+            if value:
+                counts[value] = counts.get(value, 0) + 1
+        if counts:
+            return max(sorted(counts), key=lambda value: counts[value]), "members"
+        return DEFAULT_GROUP_TYPE, "default"
+
 
 def provider_manga(row):
     """A Series from MangaDex or MyAnimeList: chapters, not collected editions, so no group folder.
@@ -353,7 +399,8 @@ def _plan_row(library, row, config, fmt):
             plan["reason"] = "Its folder is not inside a library root."
         else:
             group_year, _ = library.group_year(group)
-            relative = render(fmt, _values(row, group, group_year))
+            group_type, _ = library.group_type(group)
+            relative = render(fmt, _values(row, group, group_year, group_type))
             if not relative:
                 plan["reason"] = "The group folder format gives an empty folder."
             else:
@@ -375,6 +422,7 @@ def group_view(comic_id):
     fmt = folder_format()
     group, source = library.group_of(comic_id)
     year, year_source = library.group_year(group) if group else (None, None)
+    group_type, type_source = library.group_type(group) if group else (None, None)
     members = [_plan_row(library, member, config, fmt) for member in library.members(group)] if group else []
     members.sort(key=lambda plan: (plan["year"] or "", plan["name"] or ""))
     plan = _plan_row(library, row, config, fmt)
@@ -397,6 +445,8 @@ def group_view(comic_id):
         "source": source,
         "group_year": year,
         "group_year_source": year_source,
+        "group_type": group_type,
+        "group_type_source": type_source,
         "container": container,
         "series": plan,
         "members": members,
@@ -438,7 +488,7 @@ def move_to_group_folder(ctx, comic_id, comic_ids=None, *, confirm=False):
         raise GroupFolderError("Not in the group %s: %s." % (view["group"], ", ".join(unknown)))
 
     if view["group_year"]:
-        _remember_year(view["group"], view["group_year"])
+        _remember(view["group"], view["group_year"], view["group_type"])
 
     results = []
     for member_id in wanted:
@@ -496,9 +546,8 @@ def group_from_name(name):
 def add_preview(*, name, publisher=None, year=None, root=None, group=None, library=None):
     """Where a Series not added yet would go: its group, the group year and the folder.
 
-    Before the add Comicarr does not know the edition type, so ``$Type`` is the
-    type the group's other members have, else "TPB". The folder is worked out
-    again from the added Series' own data.
+    The group folder uses the group's saved or most common type, so the folder
+    shown is the one the Series gets once added.
     """
     fmt = folder_format()
     group = series_group.clean_group(group) or group_from_name(name)
@@ -509,17 +558,12 @@ def add_preview(*, name, publisher=None, year=None, root=None, group=None, libra
     group_year, year_source = library.group_year(group)
     if not group_year:
         group_year, year_source = _clean_year(year), "this series"
-    member_types = [_book_type(member) for member in members if _book_type(member)]
-    row = {
-        "ComicName": name,
-        "ComicPublisher": publisher,
-        "ComicYear": year,
-        "Type": member_types[0] if member_types else "TPB",
-    }
+    group_type, _ = library.group_type(group)
+    row = {"ComicName": name, "ComicPublisher": publisher, "ComicYear": year, "Type": group_type}
     config = runtime.current().config
     root = series_location.matching_placement_root(root, config) if root else None
     root = root or series_location.matching_placement_root(getattr(config, "DESTINATION_DIR", None), config)
-    relative = render(fmt, _values(row, group, group_year))
+    relative = render(fmt, _values(row, group, group_year, group_type))
     folder = os.path.normpath(os.path.join(root, *relative.split("/"))) if root and relative else None
     return {
         "enabled": True,
@@ -578,7 +622,7 @@ def place_added_series(item, *, attempts=6, wait=5.0):
             logger.info("[GROUP-FOLDER] %s stays where it is: %s" % (comic_id, plan["reason"] or "already in place"))
         else:
             if view["group_year"]:
-                _remember_year(view["group"], view["group_year"])
+                _remember(view["group"], view["group_year"], view["group_type"])
             for attempt in range(1, attempts + 1):
                 try:
                     result = _move_one(ctx, plan)

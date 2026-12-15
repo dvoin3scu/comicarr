@@ -142,7 +142,7 @@ _KEYS: tuple[ConfigKey, ...] = (
         "GROUP_FOLDER_FORMAT",
         str,
         "General",
-        "$Publisher/[$GroupYear] $Group $Type/[$Year] $Subtitle",
+        "$Publisher/[$GroupYear] $Group $GroupType/[$Year] $Subtitle",
         readable=True,
         writable=True,
     ),

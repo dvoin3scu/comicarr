@@ -54,6 +54,7 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
 
   const [yearOpen, setYearOpen] = useState(false);
   const [year, setYearText] = useState("");
+  const [groupType, setGroupType] = useState("");
   const [yearError, setYearError] = useState<string | null>(null);
   const [editionsOpen, setEditionsOpen] = useState(false);
 
@@ -150,19 +151,24 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
   const openYear = () => {
     setYearError(null);
     setYearText(data.group_year ?? "");
+    setGroupType(data.group_type ?? "");
     setYearOpen(true);
   };
 
   const saveYear = async (value: string | null) => {
     setYearError(null);
     try {
-      await setYear.mutateAsync({ group: data.group as string, year: value });
+      await setYear.mutateAsync({
+        group: data.group as string,
+        year: value,
+        type: value === null ? null : groupType.trim() || null,
+      });
       setYearOpen(false);
       addToast({
         type: "success",
-        title: "Group folder year saved",
+        title: "Group folder saved",
         description:
-          "Series already in the group folder move only when you move them again.",
+          "Series already in a group folder move only when you move them again.",
       });
     } catch (error) {
       setYearError(errorText(error, "Comicarr could not save the year."));
@@ -192,6 +198,7 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
             {data.group_year_source
               ? ` (${YEAR_SOURCE[data.group_year_source] ?? data.group_year_source})`
               : ""}
+            {data.group_type ? ` · Type ${data.group_type}` : ""}
           </p>
         </div>
         <div className="grid justify-items-start gap-2">
@@ -329,11 +336,12 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
       >
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Group folder year</DialogTitle>
+            <DialogTitle>Group folder year and type</DialogTitle>
             <DialogDescription>
-              The year in the {data.group} group folder's name. It is saved the
-              first time a series moves in, so later additions use the same
-              folder.
+              The year and edition type in the {data.group} group folder's name,
+              the same for every member. They are saved the first time a series
+              moves in, so later additions use the same folder. Each series
+              keeps its own edition type for searching.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -354,6 +362,17 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
                 maxLength={4}
                 autoComplete="off"
                 autoFocus
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="group-folder-type">Type</Label>
+              <Input
+                id="group-folder-type"
+                value={groupType}
+                onChange={(event) => setGroupType(event.target.value)}
+                placeholder="TPB"
+                maxLength={20}
+                autoComplete="off"
               />
             </div>
             {yearError ? (

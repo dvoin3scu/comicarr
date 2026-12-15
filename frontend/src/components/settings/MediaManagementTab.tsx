@@ -163,8 +163,8 @@ export function MediaManagementTab({
           label="Group folder format"
           value={formData.group_folder_format ?? ""}
           onChange={(v) => onChange("group_folder_format", v as string)}
-          helpText="Fork: where the collected editions of a series group go when you move them into their group folder (series page, or the add dialog), under the root each series is in. Use / for subfolders. Variables: $Publisher, $Group, $GroupYear, $Series, $Subtitle (the name after the group), $Year, $Type. Empty turns group folders off."
-          placeholder="$Publisher/[$GroupYear] $Group $Type/[$Year] $Subtitle"
+          helpText="Fork: where the collected editions of a series group go when you move them into their group folder (series page, or the add dialog), under the root each series is in. Use / for subfolders. Variables: $Publisher, $Group, $GroupYear, $GroupType (the group's edition type, the same for every member), $Series, $Subtitle (the name after the group), $Year, $Type (in the group folder parts it is the group's type too). Empty turns group folders off."
+          placeholder="$Publisher/[$GroupYear] $Group $GroupType/[$Year] $Subtitle"
         />
         <SettingField
           label={t`Magazine destination`}
