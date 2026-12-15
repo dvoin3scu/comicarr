@@ -43,6 +43,7 @@ function groupView(members: GroupFolderPlan[]) {
     enabled: true,
     manga: false,
     search_group: "Blade of the Immortal",
+    content_type: "comic",
     format: "$Publisher/[$GroupYear] $Group $Type/[$Year] $Subtitle",
     group: "Blade of the Immortal",
     source: "collects",
@@ -298,6 +299,7 @@ describe("Add collected editions", () => {
     root: "/data/read/comics-collected",
     roots: ["/data/read/comics", "/data/read/comics-collected"],
     publishers: ["dark horse"],
+    content_type: "comic",
     suggested: 2,
     results: [
       {
@@ -421,7 +423,42 @@ describe("Add collected editions", () => {
 
     await waitFor(() =>
       expect(sent).toEqual([
-        { comic_ids: ["40289", "70000"], root: "/data/read/comics" },
+        {
+          comic_ids: ["40289", "70000"],
+          root: "/data/read/comics",
+          content_type: "comic",
+        },
+      ]),
+    );
+  });
+
+  it("catalogs the editions as manga when the series is manga", async () => {
+    const sent = setup({
+      ...groupView([member("40287", "Blood of a Thousand", "1996")]),
+      content_type: "manga",
+    });
+    server.use(
+      http.post("/api/series/:comicId/group-editions/search", () =>
+        HttpResponse.json({ ...editions, content_type: "manga" }),
+      ),
+    );
+    const user = userEvent.setup();
+    render(<GroupFolderPanel comicId="40287" />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Add collected editions…" }),
+    );
+    const manga = await screen.findByRole("radio", { name: "Manga" });
+    expect((manga as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Add 2 series" }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        {
+          comic_ids: ["40289", "40290"],
+          root: "/data/read/comics-collected",
+          content_type: "manga",
+        },
       ]),
     );
   });

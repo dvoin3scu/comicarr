@@ -67,6 +67,7 @@ export function AddGroupEditionsDialog({
   // null until the operator changes something: then the suggestions stand.
   const [picked, setPicked] = useState<string[] | null>(null);
   const [root, setRoot] = useState<string | null>(null);
+  const [kind, setKind] = useState<"comic" | "manga" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const data = search.data;
@@ -75,12 +76,14 @@ export function AddGroupEditionsDialog({
     picked ??
     results.filter((r) => r.status === "suggested").map((r) => r.comic_id);
   const chosenRoot = root ?? data?.root ?? null;
+  const contentType = kind ?? data?.content_type ?? "comic";
 
   const close = (next: boolean) => {
     if (add.isPending) return;
     if (!next) {
       setPicked(null);
       setRoot(null);
+      setKind(null);
       setError(null);
     }
     onOpenChange(next);
@@ -100,6 +103,7 @@ export function AddGroupEditionsDialog({
         comicId,
         comicIds: selected,
         root: chosenRoot,
+        contentType,
       });
       close(false);
       addToast({
@@ -158,6 +162,28 @@ export function AddGroupEditionsDialog({
                 </select>
               </label>
             ) : null}
+
+            <fieldset className="grid gap-1.5 text-sm">
+              <legend className="mb-1 font-medium">Catalog them as</legend>
+              <div className="flex gap-4">
+                {(["comic", "manga"] as const).map((option) => (
+                  <label key={option} className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="group-editions-kind"
+                      className="accent-primary"
+                      checked={contentType === option}
+                      onChange={() => setKind(option)}
+                    />
+                    {option === "comic" ? "Comic" : "Manga"}
+                  </label>
+                ))}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                Like this series. Metadata still comes from ComicVine; manga use
+                the manga file format and volume numbering.
+              </span>
+            </fieldset>
 
             {results.length === 0 ? (
               <p className="text-sm text-muted-foreground">

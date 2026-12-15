@@ -212,6 +212,8 @@ export interface GroupFolderView {
   manga: boolean;
   /** The group "Add collected editions" searches for. */
   search_group: string | null;
+  /** How this series is catalogued; ComicVine series catalogued as manga keep a group folder. */
+  content_type: "comic" | "manga";
   format: string | null;
   group: string | null;
   source: SeriesGroupSource;
@@ -356,6 +358,7 @@ export interface GroupEditionsSearch {
   root: string | null;
   roots: string[];
   publishers: string[];
+  content_type: "comic" | "manga";
   suggested: number;
   results: GroupEdition[];
 }
@@ -363,6 +366,7 @@ export interface GroupEditionsSearch {
 export interface GroupEditionsAdded {
   group: string;
   root: string | null;
+  content_type: "comic" | "manga";
   queued: string[];
   failed: { comic_id: string; reason: string }[];
 }
@@ -389,15 +393,22 @@ export function useGroupEditionsSearch(
 export function useAddGroupEditions(): UseMutationResult<
   GroupEditionsAdded,
   Error,
-  { comicId: string; comicIds: string[]; root: string | null }
+  {
+    comicId: string;
+    comicIds: string[];
+    root: string | null;
+    contentType: "comic" | "manga";
+  }
 > {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ comicId, comicIds, root }) =>
+    mutationFn: ({ comicId, comicIds, root, contentType }) =>
       apiRequest<GroupEditionsAdded>(
         "POST",
         `/api/series/${comicId}/group-editions/add`,
-        root ? { comic_ids: comicIds, root } : { comic_ids: comicIds },
+        root
+          ? { comic_ids: comicIds, root, content_type: contentType }
+          : { comic_ids: comicIds, content_type: contentType },
       ),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["group-editions"] });
