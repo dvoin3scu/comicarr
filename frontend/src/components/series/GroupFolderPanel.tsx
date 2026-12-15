@@ -180,7 +180,7 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
       className="rounded-lg border border-border-subtle bg-surface-1 px-4 py-3"
       aria-labelledby="group-folder-title"
     >
-      <div className="grid gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span id="group-folder-title" className="text-[13px] font-semibold">
@@ -201,23 +201,21 @@ export function GroupFolderPanel({ comicId }: { comicId: string }) {
             {data.group_type ? ` · Type ${data.group_type}` : ""}
           </p>
         </div>
-        <div className="grid justify-items-start gap-2">
+        <div className="flex shrink-0 flex-col items-start gap-2 sm:items-stretch">
           {editionsButton}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={openYear}>
-              <CalendarDays aria-hidden="true" />
-              Year
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={openMove}
-              disabled={movable.length === 0}
-            >
-              <FolderInput aria-hidden="true" />
-              Move to group folder…
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={openMove}
+            disabled={movable.length === 0}
+          >
+            <FolderInput aria-hidden="true" />
+            Move to group folder…
+          </Button>
+          <Button variant="outline" size="sm" onClick={openYear}>
+            <CalendarDays aria-hidden="true" />
+            Year and type
+          </Button>
         </div>
       </div>
 

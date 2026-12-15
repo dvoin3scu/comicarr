@@ -177,7 +177,9 @@ describe("Group folder card", () => {
     const user = userEvent.setup();
     render(<GroupFolderPanel comicId="40287" />);
 
-    await user.click(await screen.findByRole("button", { name: "Year" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Year and type" }),
+    );
     const input = await screen.findByLabelText("Year");
     expect((screen.getByLabelText("Type") as HTMLInputElement).value).toBe(
       "TPB",
