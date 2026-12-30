@@ -992,7 +992,8 @@ def test_a_series_not_monitored_by_volumes_is_searched_as_before(indexer, client
 
     assert indexer.queries == ["example 005"]
     assert verdicts == {VOLUME_FIVE: "rejected.before_reference_date"}
-    assert client == []
+    # Fork: outside Volumes mode the fork's volume ledger reads the rows as volumes, so RSS grabs v05 for row 5.
+    assert client == [("i5", VOLUME_FIVE)]
 
 
 def test_a_half_volume_is_still_searched_by_issue(indexer, client):
@@ -1087,7 +1088,7 @@ CHAPTER_FILES = {
         ("md-901", "import", "Downloaded"),
         ("md-901", "rescan", "Downloaded"),
         ("901", "import", "Downloaded"),
-        ("901", "rescan", "Wanted"),
+        ("901", "rescan", "Downloaded"),  # Fork: the volume ledger marks a Blended ComicVine manga's rows.
     ],
 )
 def test_a_series_of_chapters_keeps_its_file_names(tmp_path, comic_id, how, wanted_becomes, before):

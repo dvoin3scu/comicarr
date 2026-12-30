@@ -244,6 +244,7 @@ def test_the_manga_search_grabs_for_the_row(library):  # noqa: F811
     ],
 )
 def test_a_download_lands_on_its_volume_row(library, tmp_path, filename, placed, number):  # noqa: F811
+    from tests.fakes.pipeline import comic_archive
     from tests.unit.test_manga_postprocessor import _make_pp, _process_manga
 
     config = library.config
@@ -254,7 +255,7 @@ def test_a_download_lands_on_its_volume_row(library, tmp_path, filename, placed,
     folder = _stored(library, _cv_rows(11, "Wanted"))
     download = tmp_path / "download"
     download.mkdir()
-    (download / filename).write_text("file")
+    (download / filename).write_bytes(comic_archive())
     run, _messages = _make_pp(nzb_name=filename, nzb_folder=str(download), comicid=CV)
 
     with (
